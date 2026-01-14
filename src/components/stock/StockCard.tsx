@@ -2,8 +2,8 @@
  * Stock item card component.
  */
 
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, TextInput } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../hooks/useTheme';
@@ -18,22 +18,23 @@ import { useStockStore } from '../../stores/useStockStore';
 interface StockCardProps {
   item: StockItem;
   onPress?: () => void;
-  onIncrease?: () => void;
-  onDecrease?: () => void;
   onPinToggle?: () => void;
+  onStockChange?: () => void;
 }
 
 export const StockCard: React.FC<StockCardProps> = ({
   item,
   onPress,
-  onIncrease,
-  onDecrease,
   onPinToggle,
+  onStockChange,
 }) => {
   const theme = useTheme();
   const { colors } = theme;
   const router = useRouter();
-  const { pinItem, unpinItem } = useStockStore();
+  const { pinItem, unpinItem, increaseStock, decreaseStock } = useStockStore();
+
+  const [editValue, setEditValue] = useState('1');
+  const [isEditing, setIsEditing] = useState(false);
 
   const category = getCategoryById(item.category);
   const unitLabel = getUnitShortLabel(item.unit);
@@ -58,6 +59,30 @@ export const StockCard: React.FC<StockCardProps> = ({
       }
     }
     onPinToggle?.();
+  };
+
+  const handleIncrease = async () => {
+    const qty = parseFloat(editValue) || 1;
+    try {
+      await increaseStock(item.id, qty);
+      onStockChange?.();
+    } catch (error) {
+      Alert.alert('Error', 'Failed to increase stock');
+    }
+  };
+
+  const handleDecrease = async () => {
+    const qty = parseFloat(editValue) || 1;
+    if (item.currentQuantity < qty) {
+      Alert.alert('Warning', `Cannot decrease by ${qty}. Current stock is ${item.currentQuantity}`);
+      return;
+    }
+    try {
+      await decreaseStock(item.id, qty);
+      onStockChange?.();
+    } catch (error) {
+      Alert.alert('Error', 'Failed to decrease stock');
+    }
   };
 
   const getStockStatus = () => {
@@ -178,18 +203,29 @@ export const StockCard: React.FC<StockCardProps> = ({
 
         <View style={styles.actions}>
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.successLight }]}
-            onPress={onIncrease}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="plus" size={20} color={colors.success} />
-          </TouchableOpacity>
-          <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: colors.errorLight }]}
-            onPress={onDecrease}
+            onPress={handleDecrease}
             activeOpacity={0.7}
           >
             <MaterialCommunityIcons name="minus" size={20} color={colors.error} />
+          </TouchableOpacity>
+
+          <View style={[styles.valueContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border }]}>
+            <TextInput
+              style={[styles.valueInput, { color: colors.text }]}
+              value={editValue}
+              onChangeText={setEditValue}
+              keyboardType="decimal-pad"
+              selectTextOnFocus
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: colors.successLight }]}
+            onPress={handleIncrease}
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons name="plus" size={20} color={colors.success} />
           </TouchableOpacity>
         </View>
       </View>
@@ -294,13 +330,30 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    alignItems: 'center',
+    gap: SPACING.xs,
   },
   actionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  valueContainer: {
+    minWidth: 50,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.sm,
+  },
+  valueInput: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    textAlign: 'center',
+    minWidth: 30,
+    padding: 0,
   },
 });

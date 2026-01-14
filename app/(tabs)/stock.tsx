@@ -9,7 +9,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
-import { ScreenContainer, Input, EmptyState, Modal, Button } from '../../src/components';
+import { ScreenContainer, Input, EmptyState, Modal } from '../../src/components';
 import { StockCard } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
@@ -30,16 +30,9 @@ export default function StockScreen() {
     loadItems,
     refreshItems,
     setFilters,
-    increaseStock,
-    decreaseStock,
   } = useStockStore();
 
   const [showCategoryFilter, setShowCategoryFilter] = useState(false);
-  const [quantityModalVisible, setQuantityModalVisible] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<StockItem | null>(null);
-  const [quantityAction, setQuantityAction] = useState<'in' | 'out'>('in');
-  const [quantity, setQuantity] = useState('');
-  const [notes, setNotes] = useState('');
 
   useEffect(() => {
     // Check if lowStock filter from params
@@ -63,50 +56,18 @@ export default function StockScreen() {
     setShowCategoryFilter(false);
   };
 
-  const handleIncrease = (item: StockItem) => {
-    setSelectedItem(item);
-    setQuantityAction('in');
-    setQuantity('');
-    setNotes('');
-    setQuantityModalVisible(true);
-  };
-
-  const handleDecrease = (item: StockItem) => {
-    setSelectedItem(item);
-    setQuantityAction('out');
-    setQuantity('');
-    setNotes('');
-    setQuantityModalVisible(true);
-  };
-
-  const handleQuantityConfirm = async () => {
-    if (!selectedItem || !quantity) return;
-
-    const qty = parseFloat(quantity);
-    if (isNaN(qty) || qty <= 0) return;
-
-    try {
-      if (quantityAction === 'in') {
-        await increaseStock(selectedItem.id, qty, notes || undefined);
-      } else {
-        await decreaseStock(selectedItem.id, qty, notes || undefined);
-      }
-      setQuantityModalVisible(false);
-      loadItems();
-    } catch (error) {
-      console.error('Failed to update stock:', error);
-    }
-  };
+  const handleStockChange = useCallback(() => {
+    loadItems();
+  }, [loadItems]);
 
   const renderItem = useCallback(
     ({ item }: { item: StockItem }) => (
       <StockCard
         item={item}
-        onIncrease={() => handleIncrease(item)}
-        onDecrease={() => handleDecrease(item)}
+        onStockChange={handleStockChange}
       />
     ),
-    []
+    [handleStockChange]
   );
 
   const selectedCategory = CATEGORIES.find((c) => c.id === filters.category);
@@ -274,55 +235,6 @@ export default function StockScreen() {
         ))}
       </Modal>
 
-      {/* Quantity Modal */}
-      <Modal
-        visible={quantityModalVisible}
-        onClose={() => setQuantityModalVisible(false)}
-        title={quantityAction === 'in' ? STRINGS.stock.increaseStock : STRINGS.stock.decreaseStock}
-      >
-        {selectedItem && (
-          <View>
-            <Text style={[styles.modalItemName, { color: colors.text }]}>
-              {selectedItem.name}
-            </Text>
-            <Text style={[styles.modalCurrentStock, { color: colors.textSecondary }]}>
-              Current: {selectedItem.currentQuantity} {selectedItem.unit}
-            </Text>
-
-            <Input
-              label={STRINGS.stock.quantity}
-              placeholder={STRINGS.stock.quantityPlaceholder}
-              value={quantity}
-              onChangeText={setQuantity}
-              keyboardType="decimal-pad"
-            />
-
-            <Input
-              label={STRINGS.stock.notes}
-              placeholder={STRINGS.stock.notesPlaceholder}
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-            />
-
-            <View style={styles.modalActions}>
-              <Button
-                title={STRINGS.common.cancel}
-                onPress={() => setQuantityModalVisible(false)}
-                variant="outline"
-                style={styles.modalButton}
-              />
-              <Button
-                title={STRINGS.stock.confirm}
-                onPress={handleQuantityConfirm}
-                variant={quantityAction === 'in' ? 'primary' : 'danger'}
-                style={styles.modalButton}
-                disabled={!quantity || parseFloat(quantity) <= 0}
-              />
-            </View>
-          </View>
-        )}
-      </Modal>
     </View>
   );
 }
@@ -409,23 +321,5 @@ const styles = StyleSheet.create({
   categoryOptionText: {
     fontSize: TYPOGRAPHY.fontSize.base,
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-  },
-  modalItemName: {
-    fontSize: TYPOGRAPHY.fontSize.lg,
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    marginBottom: SPACING.xs,
-  },
-  modalCurrentStock: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
-    marginBottom: SPACING.lg,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginTop: SPACING.md,
-  },
-  modalButton: {
-    flex: 1,
   },
 });
