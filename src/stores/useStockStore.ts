@@ -159,25 +159,19 @@ export const useStockStore = create<StockState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const item = await stockRepository.create(data);
-      console.log('DEBUG: block 0', data)
       // Add initial stock history if quantity > 0
       if (data.currentQuantity > 0) {
-        console.log('DEBUG: block 0.1')
         await historyRepository.create(
           item.id,
           'in',
           data.currentQuantity,
           'Initial stock'
         );
-        console.log('DEBUG: block 0.2')
       }
-      console.log('DEBUG: block 1')
 
       // Refresh items
       await get().loadItems();
-      console.log('DEBUG: block 2')
       set({ isLoading: false });
-      console.log('DEBUG: block 3')
       return item;
     } catch (error) {
       set({

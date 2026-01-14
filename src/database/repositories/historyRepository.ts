@@ -3,7 +3,7 @@
  */
 
 import { getDatabase } from '../index';
-import { v4 as uuidv4 } from 'uuid';
+import { generateUUID } from '../../utils/uuid';
 import { TABLES } from '../schema';
 import { StockHistory, HistoryType, StockHistoryWithItem } from '../../types/history';
 
@@ -48,9 +48,7 @@ export const historyRepository = {
   ): Promise<StockHistory> {
     const db = getDatabase();
     const now = Date.now();
-    console.log('DEBUG: block new 1 = ')
-    const id = uuidv4();
-    console.log('DEBUG: id = ', id)
+    const id = generateUUID();
 
     await db.runAsync(
       `INSERT INTO ${TABLES.STOCK_HISTORY}
