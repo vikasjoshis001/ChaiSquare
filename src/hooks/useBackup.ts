@@ -11,7 +11,9 @@ import {
 } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { stockRepository, historyRepository, clearDatabase } from '../database';
+import { clearDatabase } from '../database';
+import { stockRepository } from '../database/repositories/stockRepository';
+import { historyRepository } from '../database/repositories/historyRepository';
 import { useAppStore } from '../stores/useAppStore';
 import { useStockStore } from '../stores/useStockStore';
 import { STRINGS } from '../constants/strings';

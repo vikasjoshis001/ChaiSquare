@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../hooks/useTheme';
@@ -13,12 +13,14 @@ import { getCategoryById } from '../../constants/categories';
 import { getUnitShortLabel } from '../../constants/units';
 import { Badge } from '../common/Badge';
 import { STRINGS } from '../../constants/strings';
+import { useStockStore } from '../../stores/useStockStore';
 
 interface StockCardProps {
   item: StockItem;
   onPress?: () => void;
   onIncrease?: () => void;
   onDecrease?: () => void;
+  onPinToggle?: () => void;
 }
 
 export const StockCard: React.FC<StockCardProps> = ({
@@ -26,10 +28,12 @@ export const StockCard: React.FC<StockCardProps> = ({
   onPress,
   onIncrease,
   onDecrease,
+  onPinToggle,
 }) => {
   const theme = useTheme();
   const { colors } = theme;
   const router = useRouter();
+  const { pinItem, unpinItem } = useStockStore();
 
   const category = getCategoryById(item.category);
   const unitLabel = getUnitShortLabel(item.unit);
@@ -42,6 +46,18 @@ export const StockCard: React.FC<StockCardProps> = ({
     } else {
       router.push(`/stock/${item.id}`);
     }
+  };
+
+  const handlePinToggle = async () => {
+    if (item.isPinned) {
+      await unpinItem(item.id);
+    } else {
+      const success = await pinItem(item.id);
+      if (!success) {
+        Alert.alert('Pin Limit Reached', 'You can only pin up to 3 items. Unpin an item first.');
+      }
+    }
+    onPinToggle?.();
   };
 
   const getStockStatus = () => {
@@ -64,23 +80,36 @@ export const StockCard: React.FC<StockCardProps> = ({
           backgroundColor: colors.surface,
           borderColor: outOfStock ? colors.error : lowStock ? colors.warning : colors.border,
         },
+        item.isPinned && styles.pinnedContainer,
       ]}
       onPress={handlePress}
       activeOpacity={0.7}
     >
-      <View style={styles.header}>
-        <View
-          style={[
-            styles.categoryIcon,
-            { backgroundColor: category?.color ?? colors.primary },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name={category?.icon as any ?? 'package-variant'}
-            size={20}
-            color="#FFFFFF"
-          />
+      {/* Pin indicator */}
+      {item.isPinned && (
+        <View style={[styles.pinnedBadge, { backgroundColor: colors.primary }]}>
+          <MaterialCommunityIcons name="pin" size={12} color="#FFFFFF" />
         </View>
+      )}
+
+      <View style={styles.header}>
+        {/* Image or Category Icon */}
+        {item.imageUri ? (
+          <Image source={{ uri: item.imageUri }} style={styles.itemImage} />
+        ) : (
+          <View
+            style={[
+              styles.categoryIcon,
+              { backgroundColor: category?.color ?? colors.primary },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name={category?.icon as any ?? 'package-variant'}
+              size={20}
+              color="#FFFFFF"
+            />
+          </View>
+        )}
         <View style={styles.headerText}>
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {item.name}
@@ -89,14 +118,34 @@ export const StockCard: React.FC<StockCardProps> = ({
             {category?.label ?? item.category}
           </Text>
         </View>
-        {stockStatus && (
+
+        {/* Pin Button */}
+        <TouchableOpacity
+          style={[
+            styles.pinButton,
+            { backgroundColor: item.isPinned ? colors.primaryLight : colors.backgroundSecondary },
+          ]}
+          onPress={handlePinToggle}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <MaterialCommunityIcons
+            name={item.isPinned ? 'pin' : 'pin-outline'}
+            size={18}
+            color={item.isPinned ? colors.primary : colors.textSecondary}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {/* Stock Status Badge */}
+      {stockStatus && (
+        <View style={styles.statusBadge}>
           <Badge
             label={stockStatus.label}
             variant={stockStatus.variant}
             size="sm"
           />
-        )}
-      </View>
+        </View>
+      )}
 
       <View style={styles.content}>
         <View style={styles.quantitySection}>
@@ -154,7 +203,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: SPACING.base,
     marginBottom: SPACING.md,
+    position: 'relative',
     ...SHADOWS.sm,
+  },
+  pinnedContainer: {
+    borderWidth: 2,
+  },
+  pinnedBadge: {
+    position: 'absolute',
+    top: -6,
+    left: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 1,
   },
   header: {
     flexDirection: 'row',
@@ -168,6 +232,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  itemImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
   headerText: {
     flex: 1,
     marginLeft: SPACING.md,
@@ -180,6 +249,17 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     marginTop: 2,
+  },
+  pinButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: SPACING.sm,
+  },
+  statusBadge: {
+    marginBottom: SPACING.sm,
   },
   content: {
     flexDirection: 'row',

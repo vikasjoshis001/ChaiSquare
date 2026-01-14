@@ -12,6 +12,10 @@ export interface StockItem {
   unit: UnitId;
   currentQuantity: number;
   minStockLevel: number;
+  imageUri: string | null;
+  customDate: number | null;
+  isPinned: boolean;
+  pinnedOrder: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -22,6 +26,8 @@ export interface StockItemFormData {
   unit: UnitId;
   currentQuantity: number;
   minStockLevel: number;
+  imageUri?: string | null;
+  customDate?: number | null;
 }
 
 export interface StockItemWithStatus extends StockItem {
@@ -29,7 +35,7 @@ export interface StockItemWithStatus extends StockItem {
   isOutOfStock: boolean;
 }
 
-export type StockSortField = 'name' | 'category' | 'quantity' | 'updatedAt';
+export type StockSortField = 'name' | 'category' | 'quantity' | 'updatedAt' | 'createdAt';
 export type SortDirection = 'asc' | 'desc';
 
 export interface StockFilters {
@@ -44,8 +50,8 @@ export const DEFAULT_STOCK_FILTERS: StockFilters = {
   search: '',
   category: 'all',
   showLowStockOnly: false,
-  sortBy: 'name',
-  sortDirection: 'asc',
+  sortBy: 'updatedAt',
+  sortDirection: 'desc',
 };
 
 export const isLowStock = (item: StockItem): boolean => {

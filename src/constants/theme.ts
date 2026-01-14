@@ -101,6 +101,9 @@ export const RADIUS = {
   full: 9999,
 } as const;
 
+// Alias for RADIUS (for backward compatibility)
+export const BORDER_RADIUS = RADIUS;
+
 // Typography
 export const TYPOGRAPHY = {
   fontFamily: {

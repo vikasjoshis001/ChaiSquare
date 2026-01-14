@@ -11,7 +11,8 @@ import {
   withStockStatus,
 } from '../types/stock';
 import { StockHistory, StockHistoryWithItem } from '../types/history';
-import { stockRepository, historyRepository } from '../database';
+import { stockRepository } from '../database/repositories/stockRepository';
+import { historyRepository } from '../database/repositories/historyRepository';
 import { HistoryType } from '../types/history';
 
 interface StockState {
@@ -51,6 +52,11 @@ interface StockState {
   loadItemHistory: (id: string) => Promise<void>;
   increaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
   decreaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
+
+  // Pin operations
+  pinItem: (id: string) => Promise<boolean>;
+  unpinItem: (id: string) => Promise<void>;
+  getPinnedCount: () => Promise<number>;
 
   // Filters
   setFilters: (filters: Partial<StockFilters>) => void;
@@ -302,6 +308,40 @@ export const useStockStore = create<StockState>((set, get) => ({
   resetFilters: () => {
     set({ filters: DEFAULT_STOCK_FILTERS });
     get().loadItems();
+  },
+
+  // Pin item
+  pinItem: async (id: string) => {
+    try {
+      const success = await stockRepository.pinItem(id);
+      if (success) {
+        await get().loadItems();
+      }
+      return success;
+    } catch (error) {
+      console.error('Failed to pin item:', error);
+      return false;
+    }
+  },
+
+  // Unpin item
+  unpinItem: async (id: string) => {
+    try {
+      await stockRepository.unpinItem(id);
+      await get().loadItems();
+    } catch (error) {
+      console.error('Failed to unpin item:', error);
+    }
+  },
+
+  // Get pinned count
+  getPinnedCount: async () => {
+    try {
+      return await stockRepository.getPinnedCount();
+    } catch (error) {
+      console.error('Failed to get pinned count:', error);
+      return 0;
+    }
   },
 
   // Clear error

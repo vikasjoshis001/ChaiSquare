@@ -3,9 +3,48 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { DATABASE_NAME, SCHEMA_STATEMENTS } from './schema';
+import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;
+
+/**
+ * Run database migrations if needed.
+ */
+const runMigrations = async (database: SQLite.SQLiteDatabase): Promise<void> => {
+  const result = await database.getFirstAsync<{ user_version: number }>(
+    'PRAGMA user_version'
+  );
+  const currentVersion = result?.user_version ?? 0;
+
+  console.log(`Current database version: ${currentVersion}, target version: ${DATABASE_VERSION}`);
+
+  // Always create tables first (IF NOT EXISTS will skip if they exist)
+  for (const statement of SCHEMA_STATEMENTS) {
+    await database.execAsync(statement);
+  }
+
+  // Run migrations for existing databases (version 0 means old db without version tracking)
+  if (currentVersion < 2) {
+    console.log('Running migration v1 to v2...');
+    for (const migration of MIGRATION_V1_TO_V2) {
+      try {
+        await database.execAsync(migration);
+      } catch (error) {
+        // Column might already exist, ignore the error
+        console.log('Migration statement skipped (might already exist):', migration);
+      }
+    }
+    // Create v2 indexes after migration adds the columns
+    try {
+      await database.execAsync(CREATE_V2_INDEXES);
+    } catch (error) {
+      console.log('V2 indexes creation skipped (might already exist)');
+    }
+  }
+
+  // Update the version number
+  await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
+};
 
 /**
  * Initialize the database and create tables if they don't exist.
@@ -22,10 +61,8 @@ export const initDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
     // Enable foreign keys
     await db.execAsync('PRAGMA foreign_keys = ON;');
 
-    // Create all tables and indexes
-    for (const statement of SCHEMA_STATEMENTS) {
-      await db.execAsync(statement);
-    }
+    // Run migrations
+    await runMigrations(db);
 
     console.log('Database initialized successfully');
     return db;
@@ -98,5 +135,6 @@ export const getDatabaseStats = async (): Promise<{
   };
 };
 
-export { stockRepository } from './repositories/stockRepository';
-export { historyRepository } from './repositories/historyRepository';
+// Note: Import repositories directly from their files to avoid circular dependencies
+// import { stockRepository } from './repositories/stockRepository';
+// import { historyRepository } from './repositories/historyRepository';

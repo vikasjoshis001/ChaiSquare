@@ -15,6 +15,10 @@ interface StockItemRow {
   unit: string;
   current_quantity: number;
   min_stock_level: number;
+  image_uri: string | null;
+  custom_date: number | null;
+  is_pinned: number;
+  pinned_order: number;
   created_at: number;
   updated_at: number;
 }
@@ -26,6 +30,10 @@ const rowToStockItem = (row: StockItemRow): StockItem => ({
   unit: row.unit as StockItem['unit'],
   currentQuantity: row.current_quantity,
   minStockLevel: row.min_stock_level,
+  imageUri: row.image_uri,
+  customDate: row.custom_date,
+  isPinned: row.is_pinned === 1,
+  pinnedOrder: row.pinned_order,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -38,11 +46,12 @@ export const stockRepository = {
     const db = getDatabase();
     const now = Date.now();
     const id = generateUUID();
+    const customDate = data.customDate ?? now;
 
     await db.runAsync(
       `INSERT INTO ${TABLES.STOCK_ITEMS}
-       (id, name, category, unit, current_quantity, min_stock_level, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         data.name,
@@ -50,6 +59,10 @@ export const stockRepository = {
         data.unit,
         data.currentQuantity,
         data.minStockLevel,
+        data.imageUri ?? null,
+        customDate,
+        0,
+        0,
         now,
         now,
       ]
@@ -57,7 +70,15 @@ export const stockRepository = {
 
     return {
       id,
-      ...data,
+      name: data.name,
+      category: data.category,
+      unit: data.unit,
+      currentQuantity: data.currentQuantity,
+      minStockLevel: data.minStockLevel,
+      imageUri: data.imageUri ?? null,
+      customDate: customDate,
+      isPinned: false,
+      pinnedOrder: 0,
       createdAt: now,
       updatedAt: now,
     };
@@ -94,16 +115,18 @@ export const stockRepository = {
       query += ` WHERE ${conditions.join(' AND ')}`;
     }
 
-    // Apply sorting
-    const sortField = filters?.sortBy ?? 'name';
-    const sortDirection = filters?.sortDirection ?? 'asc';
+    // Apply sorting - always show pinned items first, then by selected sort
+    const sortField = filters?.sortBy ?? 'updatedAt';
+    const sortDirection = filters?.sortDirection ?? 'desc';
     const sortColumn =
       sortField === 'quantity'
         ? 'current_quantity'
         : sortField === 'updatedAt'
         ? 'updated_at'
+        : sortField === 'createdAt'
+        ? 'created_at'
         : sortField;
-    query += ` ORDER BY ${sortColumn} ${sortDirection.toUpperCase()}`;
+    query += ` ORDER BY is_pinned DESC, pinned_order ASC, ${sortColumn} ${sortDirection.toUpperCase()}`;
 
     const rows = await db.getAllAsync<StockItemRow>(query, params);
     return rows.map(rowToStockItem);
@@ -129,7 +152,7 @@ export const stockRepository = {
     const now = Date.now();
 
     const updates: string[] = ['updated_at = ?'];
-    const params: (string | number)[] = [now];
+    const params: (string | number | null)[] = [now];
 
     if (data.name !== undefined) {
       updates.push('name = ?');
@@ -150,6 +173,14 @@ export const stockRepository = {
     if (data.minStockLevel !== undefined) {
       updates.push('min_stock_level = ?');
       params.push(data.minStockLevel);
+    }
+    if (data.imageUri !== undefined) {
+      updates.push('image_uri = ?');
+      params.push(data.imageUri);
+    }
+    if (data.customDate !== undefined) {
+      updates.push('custom_date = ?');
+      params.push(data.customDate);
     }
 
     params.push(id);
@@ -249,8 +280,8 @@ export const stockRepository = {
     for (const item of items) {
       await db.runAsync(
         `INSERT OR REPLACE INTO ${TABLES.STOCK_ITEMS}
-         (id, name, category, unit, current_quantity, min_stock_level, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           item.id,
           item.name,
@@ -258,10 +289,66 @@ export const stockRepository = {
           item.unit,
           item.currentQuantity,
           item.minStockLevel,
+          item.imageUri,
+          item.customDate,
+          item.isPinned ? 1 : 0,
+          item.pinnedOrder,
           item.createdAt,
           item.updatedAt,
         ]
       );
     }
+  },
+
+  /**
+   * Pin a stock item. Maximum 3 items can be pinned.
+   */
+  async pinItem(id: string): Promise<boolean> {
+    const db = getDatabase();
+
+    // Check how many items are already pinned
+    const countResult = await db.getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) as count FROM ${TABLES.STOCK_ITEMS} WHERE is_pinned = 1`
+    );
+    const pinnedCount = countResult?.count ?? 0;
+
+    if (pinnedCount >= 3) {
+      return false; // Maximum 3 pinned items
+    }
+
+    // Get the next pinned order
+    const maxOrderResult = await db.getFirstAsync<{ max_order: number | null }>(
+      `SELECT MAX(pinned_order) as max_order FROM ${TABLES.STOCK_ITEMS} WHERE is_pinned = 1`
+    );
+    const nextOrder = (maxOrderResult?.max_order ?? 0) + 1;
+
+    await db.runAsync(
+      `UPDATE ${TABLES.STOCK_ITEMS} SET is_pinned = 1, pinned_order = ?, updated_at = ? WHERE id = ?`,
+      [nextOrder, Date.now(), id]
+    );
+
+    return true;
+  },
+
+  /**
+   * Unpin a stock item.
+   */
+  async unpinItem(id: string): Promise<void> {
+    const db = getDatabase();
+    await db.runAsync(
+      `UPDATE ${TABLES.STOCK_ITEMS} SET is_pinned = 0, pinned_order = 0, updated_at = ? WHERE id = ?`,
+      [Date.now(), id]
+    );
+  },
+
+  /**
+   * Get count of pinned items.
+   */
+  async getPinnedCount(): Promise<number> {
+    const db = getDatabase();
+    const result = await db.getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) as count FROM ${TABLES.STOCK_ITEMS} WHERE is_pinned = 1`
+    );
+    return result?.count ?? 0;
   },
 };

@@ -3,7 +3,7 @@
  */
 
 export const DATABASE_NAME = 'chaisquare.db';
-export const DATABASE_VERSION = 1;
+export const DATABASE_VERSION = 2;
 
 // Table names
 export const TABLES = {
@@ -20,10 +20,22 @@ export const CREATE_STOCK_ITEMS_TABLE = `
     unit TEXT NOT NULL,
     current_quantity REAL NOT NULL DEFAULT 0,
     min_stock_level REAL NOT NULL DEFAULT 0,
+    image_uri TEXT,
+    custom_date INTEGER,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    pinned_order INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
 `;
+
+// Migration statements for upgrading from v1 to v2
+export const MIGRATION_V1_TO_V2 = [
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN image_uri TEXT;`,
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN custom_date INTEGER;`,
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN pinned_order INTEGER NOT NULL DEFAULT 0;`,
+];
 
 export const CREATE_STOCK_HISTORY_TABLE = `
   CREATE TABLE IF NOT EXISTS ${TABLES.STOCK_HISTORY} (
@@ -37,17 +49,22 @@ export const CREATE_STOCK_HISTORY_TABLE = `
   );
 `;
 
-// Create indexes for better query performance
-export const CREATE_INDEXES = `
+// Create indexes for better query performance (base indexes that don't depend on new columns)
+export const CREATE_BASE_INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_stock_items_category ON ${TABLES.STOCK_ITEMS}(category);
   CREATE INDEX IF NOT EXISTS idx_stock_items_name ON ${TABLES.STOCK_ITEMS}(name);
   CREATE INDEX IF NOT EXISTS idx_stock_history_item_id ON ${TABLES.STOCK_HISTORY}(stock_item_id);
   CREATE INDEX IF NOT EXISTS idx_stock_history_created_at ON ${TABLES.STOCK_HISTORY}(created_at);
 `;
 
-// All schema creation statements
+// Indexes that depend on v2 columns (run after migration)
+export const CREATE_V2_INDEXES = `
+  CREATE INDEX IF NOT EXISTS idx_stock_items_pinned ON ${TABLES.STOCK_ITEMS}(is_pinned, pinned_order);
+`;
+
+// All schema creation statements (base schema only)
 export const SCHEMA_STATEMENTS = [
   CREATE_STOCK_ITEMS_TABLE,
   CREATE_STOCK_HISTORY_TABLE,
-  CREATE_INDEXES,
+  CREATE_BASE_INDEXES,
 ];
