@@ -1,0 +1,317 @@
+/**
+ * Stock store for managing stock items state.
+ */
+
+import { create } from 'zustand';
+import {
+  StockItem,
+  StockItemFormData,
+  StockFilters,
+  DEFAULT_STOCK_FILTERS,
+  withStockStatus,
+} from '../types/stock';
+import { StockHistory, StockHistoryWithItem } from '../types/history';
+import { stockRepository, historyRepository } from '../database';
+import { HistoryType } from '../types/history';
+
+interface StockState {
+  // Data
+  items: StockItem[];
+  lowStockItems: StockItem[];
+  recentHistory: StockHistoryWithItem[];
+  currentItem: StockItem | null;
+  currentItemHistory: StockHistory[];
+
+  // Filters
+  filters: StockFilters;
+
+  // Loading states
+  isLoading: boolean;
+  isRefreshing: boolean;
+  error: string | null;
+
+  // Stats
+  totalCount: number;
+  lowStockCount: number;
+
+  // Actions
+  loadItems: () => Promise<void>;
+  refreshItems: () => Promise<void>;
+  loadLowStockItems: () => Promise<void>;
+  loadRecentHistory: () => Promise<void>;
+  loadDashboardData: () => Promise<void>;
+
+  // CRUD
+  createItem: (data: StockItemFormData) => Promise<StockItem>;
+  updateItem: (id: string, data: Partial<StockItemFormData>) => Promise<StockItem | null>;
+  deleteItem: (id: string) => Promise<boolean>;
+
+  // Stock operations
+  loadItemById: (id: string) => Promise<void>;
+  loadItemHistory: (id: string) => Promise<void>;
+  increaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
+  decreaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
+
+  // Filters
+  setFilters: (filters: Partial<StockFilters>) => void;
+  resetFilters: () => void;
+
+  // Error handling
+  clearError: () => void;
+}
+
+export const useStockStore = create<StockState>((set, get) => ({
+  // Initial state
+  items: [],
+  lowStockItems: [],
+  recentHistory: [],
+  currentItem: null,
+  currentItemHistory: [],
+  filters: DEFAULT_STOCK_FILTERS,
+  isLoading: false,
+  isRefreshing: false,
+  error: null,
+  totalCount: 0,
+  lowStockCount: 0,
+
+  // Load all items with filters
+  loadItems: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const filters = get().filters;
+      const items = await stockRepository.getAll(filters);
+      const totalCount = await stockRepository.getTotalCount();
+      const lowStockCount = await stockRepository.getLowStockCount();
+      set({ items, totalCount, lowStockCount, isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to load items',
+        isLoading: false,
+      });
+    }
+  },
+
+  // Refresh items (pull to refresh)
+  refreshItems: async () => {
+    set({ isRefreshing: true });
+    try {
+      const filters = get().filters;
+      const items = await stockRepository.getAll(filters);
+      const totalCount = await stockRepository.getTotalCount();
+      const lowStockCount = await stockRepository.getLowStockCount();
+      set({ items, totalCount, lowStockCount, isRefreshing: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to refresh items',
+        isRefreshing: false,
+      });
+    }
+  },
+
+  // Load low stock items
+  loadLowStockItems: async () => {
+    try {
+      const lowStockItems = await stockRepository.getLowStockItems();
+      set({ lowStockItems });
+    } catch (error) {
+      console.error('Failed to load low stock items:', error);
+    }
+  },
+
+  // Load recent history
+  loadRecentHistory: async () => {
+    try {
+      const recentHistory = await historyRepository.getRecent(10);
+      set({ recentHistory });
+    } catch (error) {
+      console.error('Failed to load recent history:', error);
+    }
+  },
+
+  // Load all dashboard data
+  loadDashboardData: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const [totalCount, lowStockCount, lowStockItems, recentHistory] =
+        await Promise.all([
+          stockRepository.getTotalCount(),
+          stockRepository.getLowStockCount(),
+          stockRepository.getLowStockItems(),
+          historyRepository.getRecent(10),
+        ]);
+      set({
+        totalCount,
+        lowStockCount,
+        lowStockItems,
+        recentHistory,
+        isLoading: false,
+      });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to load dashboard',
+        isLoading: false,
+      });
+    }
+  },
+
+  // Create item
+  createItem: async (data: StockItemFormData) => {
+    set({ isLoading: true, error: null });
+    try {
+      const item = await stockRepository.create(data);
+      console.log('DEBUG: block 0', data)
+      // Add initial stock history if quantity > 0
+      if (data.currentQuantity > 0) {
+        console.log('DEBUG: block 0.1')
+        await historyRepository.create(
+          item.id,
+          'in',
+          data.currentQuantity,
+          'Initial stock'
+        );
+        console.log('DEBUG: block 0.2')
+      }
+      console.log('DEBUG: block 1')
+
+      // Refresh items
+      await get().loadItems();
+      console.log('DEBUG: block 2')
+      set({ isLoading: false });
+      console.log('DEBUG: block 3')
+      return item;
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to create item',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  // Update item
+  updateItem: async (id: string, data: Partial<StockItemFormData>) => {
+    set({ isLoading: true, error: null });
+    try {
+      const item = await stockRepository.update(id, data);
+      await get().loadItems();
+      set({ isLoading: false, currentItem: item });
+      return item;
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to update item',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  // Delete item
+  deleteItem: async (id: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const result = await stockRepository.delete(id);
+      await get().loadItems();
+      set({ isLoading: false, currentItem: null });
+      return result;
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to delete item',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  // Load single item
+  loadItemById: async (id: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const item = await stockRepository.getById(id);
+      set({ currentItem: item, isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to load item',
+        isLoading: false,
+      });
+    }
+  },
+
+  // Load item history
+  loadItemHistory: async (id: string) => {
+    try {
+      const history = await historyRepository.getByStockItemId(id);
+      set({ currentItemHistory: history });
+    } catch (error) {
+      console.error('Failed to load item history:', error);
+    }
+  },
+
+  // Increase stock
+  increaseStock: async (id: string, quantity: number, notes?: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const item = await stockRepository.getById(id);
+      if (!item) throw new Error('Item not found');
+
+      const newQuantity = item.currentQuantity + quantity;
+      await stockRepository.updateQuantity(id, newQuantity);
+      await historyRepository.create(id, 'in', quantity, notes);
+
+      // Refresh data
+      await get().loadItemById(id);
+      await get().loadItemHistory(id);
+      await get().loadDashboardData();
+      set({ isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to increase stock',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  // Decrease stock
+  decreaseStock: async (id: string, quantity: number, notes?: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const item = await stockRepository.getById(id);
+      if (!item) throw new Error('Item not found');
+
+      const newQuantity = Math.max(0, item.currentQuantity - quantity);
+      await stockRepository.updateQuantity(id, newQuantity);
+      await historyRepository.create(id, 'out', quantity, notes);
+
+      // Refresh data
+      await get().loadItemById(id);
+      await get().loadItemHistory(id);
+      await get().loadDashboardData();
+      set({ isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to decrease stock',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  // Set filters
+  setFilters: (newFilters: Partial<StockFilters>) => {
+    set((state) => ({
+      filters: { ...state.filters, ...newFilters },
+    }));
+    get().loadItems();
+  },
+
+  // Reset filters
+  resetFilters: () => {
+    set({ filters: DEFAULT_STOCK_FILTERS });
+    get().loadItems();
+  },
+
+  // Clear error
+  clearError: () => {
+    set({ error: null });
+  },
+}));
