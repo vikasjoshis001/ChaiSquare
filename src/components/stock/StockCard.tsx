@@ -77,7 +77,7 @@ export const StockCard: React.FC<StockCardProps> = ({
     } else {
       const success = await addToHome(item.id);
       if (!success) {
-        Alert.alert('Home Limit Reached', 'You can only add up to 3 items to home. Remove an item first.');
+        Alert.alert('Home Limit Reached', 'You can only add up to 4 items to home. Remove an item first.');
       }
     }
     onHomeToggle?.();

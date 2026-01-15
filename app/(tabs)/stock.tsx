@@ -10,11 +10,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
 import { ScreenContainer, Input, EmptyState, Modal } from '../../src/components';
-import { StockCard } from '../../src/components/stock';
+import { StockCard, StockListItem, StockGridItem, GRID_ITEM_WIDTH } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
 import { CATEGORIES, CategoryId } from '../../src/constants/categories';
 import { StockItem } from '../../src/types/stock';
+
+type ViewMode = 'card' | 'list' | 'grid';
 
 export default function StockScreen() {
   const router = useRouter();
@@ -33,6 +35,23 @@ export default function StockScreen() {
   } = useStockStore();
 
   const [showCategoryFilter, setShowCategoryFilter] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('card');
+
+  const getNextViewMode = (): ViewMode => {
+    switch (viewMode) {
+      case 'card': return 'list';
+      case 'list': return 'grid';
+      case 'grid': return 'card';
+    }
+  };
+
+  const getViewModeIcon = (): string => {
+    switch (viewMode) {
+      case 'card': return 'view-agenda';
+      case 'list': return 'view-list';
+      case 'grid': return 'view-grid';
+    }
+  };
 
   useEffect(() => {
     // Check if lowStock filter from params
@@ -60,7 +79,7 @@ export default function StockScreen() {
     loadItems();
   }, [loadItems]);
 
-  const renderItem = useCallback(
+  const renderCardItem = useCallback(
     ({ item }: { item: StockItem }) => (
       <StockCard
         item={item}
@@ -69,6 +88,28 @@ export default function StockScreen() {
     ),
     [handleStockChange]
   );
+
+  const renderListItem = useCallback(
+    ({ item }: { item: StockItem }) => (
+      <StockListItem item={item} />
+    ),
+    []
+  );
+
+  const renderGridItem = useCallback(
+    ({ item }: { item: StockItem }) => (
+      <StockGridItem item={item} onStockChange={handleStockChange} />
+    ),
+    [handleStockChange]
+  );
+
+  const getRenderItem = () => {
+    switch (viewMode) {
+      case 'card': return renderCardItem;
+      case 'list': return renderListItem;
+      case 'grid': return renderGridItem;
+    }
+  };
 
   const selectedCategory = CATEGORIES.find((c) => c.id === filters.category);
 
@@ -99,6 +140,27 @@ export default function StockScreen() {
             containerStyle={styles.searchInput}
           />
         </View>
+
+        {/* View Mode Toggle */}
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
+          onPress={() => setViewMode(getNextViewMode())}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name={getViewModeIcon() as any}
+            size={20}
+            color={colors.primary}
+          />
+        </TouchableOpacity>
+
+        {/* Category Filter */}
         <TouchableOpacity
           style={[
             styles.filterButton,
@@ -152,10 +214,16 @@ export default function StockScreen() {
 
       {/* Stock List */}
       <FlatList
+        key={viewMode} // Force re-render when view mode changes
         data={items}
         keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
+        renderItem={getRenderItem()}
+        numColumns={viewMode === 'grid' ? 2 : 1}
+        columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
+        contentContainerStyle={[
+          styles.listContent,
+          viewMode === 'grid' && styles.gridContent,
+        ]}
         showsVerticalScrollIndicator={false}
         refreshing={isRefreshing}
         onRefresh={refreshItems}
@@ -302,6 +370,12 @@ const styles = StyleSheet.create({
     padding: SPACING.base,
     paddingTop: SPACING.sm,
     flexGrow: 1,
+  },
+  gridContent: {
+    paddingHorizontal: SPACING.base,
+  },
+  gridRow: {
+    justifyContent: 'space-between',
   },
   categoryOption: {
     flexDirection: 'row',

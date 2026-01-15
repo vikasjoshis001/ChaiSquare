@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
 import { ScreenContainer, Card, Badge, EmptyState } from '../../src/components';
-import { LowStockAlert, StockHistoryItem, StockCard } from '../../src/components/stock';
+import { LowStockAlert, StockHistoryItem, StockGridItem } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
 
@@ -27,7 +27,6 @@ export default function HomeScreen() {
     recentHistory,
     isLoading,
     loadDashboardData,
-    loadHomeItems,
   } = useStockStore();
 
   useEffect(() => {
@@ -50,10 +49,6 @@ export default function HomeScreen() {
     loadDashboardData();
   }, [loadDashboardData]);
 
-  const handleHomeToggle = useCallback(() => {
-    loadHomeItems();
-  }, [loadHomeItems]);
-
   return (
     <ScreenContainer scrollable refreshing={isLoading} onRefresh={loadDashboardData}>
       {/* Header */}
@@ -75,64 +70,96 @@ export default function HomeScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Stats Cards */}
-      <View style={styles.statsContainer}>
-        <TouchableOpacity
-          style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={handleViewStock}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.statIcon, { backgroundColor: colors.primaryLight }]}>
-            <MaterialCommunityIcons
-              name="package-variant"
-              size={24}
-              color={colors.primary}
-            />
-          </View>
-          <Text style={[styles.statValue, { color: colors.text }]}>{totalCount}</Text>
-          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-            {STRINGS.home.totalItems}
-          </Text>
-        </TouchableOpacity>
+      {/* Stats and Quick Actions Grid */}
+      <View style={styles.actionsGrid}>
+        {/* Left Column: Total Items + Add Stock */}
+        <View style={styles.actionColumn}>
+          <TouchableOpacity
+            style={[styles.pillCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={handleViewStock}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.pillIcon, { backgroundColor: colors.primaryLight }]}>
+              <MaterialCommunityIcons
+                name="package-variant"
+                size={20}
+                color={colors.primary}
+              />
+            </View>
+            <Text style={[styles.pillLabel, { color: colors.textSecondary }]}>
+              {STRINGS.home.totalItems}
+            </Text>
+            <Text style={[styles.pillValue, { color: colors.text }]}>{totalCount}</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.statCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: lowStockCount > 0 ? colors.warning : colors.border,
-            },
-          ]}
-          onPress={handleViewLowStock}
-          activeOpacity={0.7}
-        >
-          <View
-            style={[
-              styles.statIcon,
-              { backgroundColor: lowStockCount > 0 ? colors.warningLight : colors.backgroundSecondary },
-            ]}
+          <TouchableOpacity
+            style={[styles.pillCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={handleAddStock}
+            activeOpacity={0.7}
           >
-            <MaterialCommunityIcons
-              name="alert-outline"
-              size={24}
-              color={lowStockCount > 0 ? colors.warning : colors.iconSecondary}
-            />
-          </View>
-          <Text
+            <View style={[styles.pillIcon, { backgroundColor: colors.successLight }]}>
+              <MaterialCommunityIcons name="plus" size={20} color={colors.success} />
+            </View>
+            <Text style={[styles.pillLabel, { color: colors.text }]}>
+              {STRINGS.stock.addItem}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Right Column: Low Stock + View All */}
+        <View style={styles.actionColumn}>
+          <TouchableOpacity
             style={[
-              styles.statValue,
-              { color: lowStockCount > 0 ? colors.warning : colors.text },
+              styles.pillCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: lowStockCount > 0 ? colors.warning : colors.border,
+              },
             ]}
+            onPress={handleViewLowStock}
+            activeOpacity={0.7}
           >
-            {lowStockCount}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-            {STRINGS.home.lowStock}
-          </Text>
-        </TouchableOpacity>
+            <View
+              style={[
+                styles.pillIcon,
+                { backgroundColor: lowStockCount > 0 ? colors.warningLight : colors.backgroundSecondary },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="alert-outline"
+                size={20}
+                color={lowStockCount > 0 ? colors.warning : colors.iconSecondary}
+              />
+            </View>
+            <Text style={[styles.pillLabel, { color: colors.textSecondary }]}>
+              {STRINGS.home.lowStock}
+            </Text>
+            <Text
+              style={[
+                styles.pillValue,
+                { color: lowStockCount > 0 ? colors.warning : colors.text },
+              ]}
+            >
+              {lowStockCount}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={handleViewStock}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.pillIcon, { backgroundColor: colors.primaryLight }]}>
+              <MaterialCommunityIcons name="format-list-bulleted" size={20} color={colors.primary} />
+            </View>
+            <Text style={[styles.pillLabel, { color: colors.text }]}>
+              {STRINGS.home.viewAll}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Quick Stock Access - Home Items */}
+      {/* Quick Stock Access - Home Items Grid */}
       {homeItems.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -145,15 +172,15 @@ export default function HomeScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-          {homeItems.map((item) => (
-            <StockCard
-              key={item.id}
-              item={item}
-              onStockChange={handleStockChange}
-              onHomeToggle={handleHomeToggle}
-              showHomeButton={false}
-            />
-          ))}
+          <View style={styles.homeGrid}>
+            {homeItems.map((item) => (
+              <StockGridItem
+                key={item.id}
+                item={item}
+                onStockChange={handleStockChange}
+              />
+            ))}
+          </View>
         </View>
       )}
 
@@ -162,39 +189,6 @@ export default function HomeScreen() {
         <LowStockAlert items={lowStockItems} onPress={handleViewLowStock} />
       )}
 
-      {/* Quick Actions */}
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {STRINGS.home.quickActions}
-        </Text>
-        <View style={styles.quickActions}>
-          <TouchableOpacity
-            style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            onPress={handleAddStock}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: colors.successLight }]}>
-              <MaterialCommunityIcons name="plus" size={20} color={colors.success} />
-            </View>
-            <Text style={[styles.quickActionText, { color: colors.text }]}>
-              {STRINGS.stock.addItem}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            onPress={handleViewStock}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: colors.primaryLight }]}>
-              <MaterialCommunityIcons name="format-list-bulleted" size={20} color={colors.primary} />
-            </View>
-            <Text style={[styles.quickActionText, { color: colors.text }]}>
-              {STRINGS.home.viewAll}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
 
       {/* Recent Activity */}
       <View style={styles.section}>
@@ -262,37 +256,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statsContainer: {
+  actionsGrid: {
     flexDirection: 'row',
     gap: SPACING.md,
     marginBottom: SPACING.lg,
   },
-  statCard: {
+  actionColumn: {
     flex: 1,
-    padding: SPACING.base,
+    gap: SPACING.md,
+  },
+  pillCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    alignItems: 'center',
   },
-  statIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  pillIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACING.sm,
+    marginRight: SPACING.md,
   },
-  statValue: {
-    fontSize: TYPOGRAPHY.fontSize['2xl'],
-    fontFamily: TYPOGRAPHY.fontFamily.bold,
-  },
-  statLabel: {
+  pillLabel: {
+    flex: 1,
     fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
-    marginTop: SPACING.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+  },
+  pillValue: {
+    fontSize: TYPOGRAPHY.fontSize.lg,
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
   },
   section: {
     marginTop: SPACING.lg,
+  },
+  homeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -305,31 +308,6 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
   },
   viewAllLink: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: TYPOGRAPHY.fontFamily.medium,
-  },
-  quickActions: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  quickAction: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-  },
-  quickActionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
-  },
-  quickActionText: {
-    flex: 1,
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontFamily: TYPOGRAPHY.fontFamily.medium,
   },

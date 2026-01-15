@@ -371,7 +371,7 @@ export const stockRepository = {
     );
     const homeCount = countResult?.count ?? 0;
 
-    if (homeCount >= 3) {
+    if (homeCount >= 4) {
       return false;
     }
 
