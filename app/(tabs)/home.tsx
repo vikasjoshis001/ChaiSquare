@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
 import { ScreenContainer, Card, Badge, EmptyState } from '../../src/components';
-import { LowStockAlert, StockHistoryItem, StockGridItem } from '../../src/components/stock';
+import { StockHistoryItem, StockGridItem } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
 
@@ -22,7 +22,6 @@ export default function HomeScreen() {
   const {
     totalCount,
     lowStockCount,
-    lowStockItems,
     homeItems,
     recentHistory,
     isLoading,
@@ -184,10 +183,6 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {/* Low Stock Alert */}
-      {lowStockItems.length > 0 && (
-        <LowStockAlert items={lowStockItems} onPress={handleViewLowStock} />
-      )}
 
 
       {/* Recent Activity */}
