@@ -19,19 +19,23 @@ interface StockCardProps {
   item: StockItem;
   onPress?: () => void;
   onPinToggle?: () => void;
+  onHomeToggle?: () => void;
   onStockChange?: () => void;
+  showHomeButton?: boolean;
 }
 
 export const StockCard: React.FC<StockCardProps> = ({
   item,
   onPress,
   onPinToggle,
+  onHomeToggle,
   onStockChange,
+  showHomeButton = true,
 }) => {
   const theme = useTheme();
   const { colors } = theme;
   const router = useRouter();
-  const { pinItem, unpinItem, increaseStock, decreaseStock } = useStockStore();
+  const { pinItem, unpinItem, addToHome, removeFromHome, increaseStock, decreaseStock } = useStockStore();
 
   const [editValue, setEditValue] = useState('1');
   const [isEditing, setIsEditing] = useState(false);
@@ -59,6 +63,18 @@ export const StockCard: React.FC<StockCardProps> = ({
       }
     }
     onPinToggle?.();
+  };
+
+  const handleHomeToggle = async () => {
+    if (item.isOnHome) {
+      await removeFromHome(item.id);
+    } else {
+      const success = await addToHome(item.id);
+      if (!success) {
+        Alert.alert('Home Limit Reached', 'You can only add up to 3 items to home. Remove an item first.');
+      }
+    }
+    onHomeToggle?.();
   };
 
   const handleIncrease = async () => {
@@ -110,6 +126,13 @@ export const StockCard: React.FC<StockCardProps> = ({
       onPress={handlePress}
       activeOpacity={0.7}
     >
+      {/* Home indicator */}
+      {item.isOnHome && (
+        <View style={[styles.homeBadge, { backgroundColor: colors.warning }]}>
+          <MaterialCommunityIcons name="star" size={12} color="#FFFFFF" />
+        </View>
+      )}
+
       {/* Pin indicator */}
       {item.isPinned && (
         <View style={[styles.pinnedBadge, { backgroundColor: colors.primary }]}>
@@ -144,10 +167,28 @@ export const StockCard: React.FC<StockCardProps> = ({
           </Text>
         </View>
 
+        {/* Home Button (Star) */}
+        {showHomeButton && (
+          <TouchableOpacity
+            style={[
+              styles.iconButton,
+              { backgroundColor: item.isOnHome ? colors.warningLight : colors.backgroundSecondary },
+            ]}
+            onPress={handleHomeToggle}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <MaterialCommunityIcons
+              name={item.isOnHome ? 'star' : 'star-outline'}
+              size={18}
+              color={item.isOnHome ? colors.warning : colors.textSecondary}
+            />
+          </TouchableOpacity>
+        )}
+
         {/* Pin Button */}
         <TouchableOpacity
           style={[
-            styles.pinButton,
+            styles.iconButton,
             { backgroundColor: item.isPinned ? colors.primaryLight : colors.backgroundSecondary },
           ]}
           onPress={handlePinToggle}
@@ -256,6 +297,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 1,
   },
+  homeBadge: {
+    position: 'absolute',
+    top: -6,
+    right: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -286,13 +338,13 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     marginTop: 2,
   },
-  pinButton: {
+  iconButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: SPACING.sm,
+    marginLeft: SPACING.xs,
   },
   statusBadge: {
     marginBottom: SPACING.sm,

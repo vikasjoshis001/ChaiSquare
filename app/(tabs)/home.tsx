@@ -2,7 +2,7 @@
  * Home/Dashboard screen.
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
 import { ScreenContainer, Card, Badge, EmptyState } from '../../src/components';
-import { LowStockAlert, StockHistoryItem } from '../../src/components/stock';
+import { LowStockAlert, StockHistoryItem, StockCard } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
 
@@ -23,9 +23,11 @@ export default function HomeScreen() {
     totalCount,
     lowStockCount,
     lowStockItems,
+    homeItems,
     recentHistory,
     isLoading,
     loadDashboardData,
+    loadHomeItems,
   } = useStockStore();
 
   useEffect(() => {
@@ -43,6 +45,14 @@ export default function HomeScreen() {
   const handleViewLowStock = () => {
     router.push('/(tabs)/stock?lowStock=true');
   };
+
+  const handleStockChange = useCallback(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
+
+  const handleHomeToggle = useCallback(() => {
+    loadHomeItems();
+  }, [loadHomeItems]);
 
   return (
     <ScreenContainer scrollable refreshing={isLoading} onRefresh={loadDashboardData}>
@@ -121,6 +131,31 @@ export default function HomeScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Quick Stock Access - Home Items */}
+      {homeItems.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Quick Stock Access
+            </Text>
+            <TouchableOpacity onPress={handleViewStock}>
+              <Text style={[styles.viewAllLink, { color: colors.primary }]}>
+                {STRINGS.home.viewAll}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          {homeItems.map((item) => (
+            <StockCard
+              key={item.id}
+              item={item}
+              onStockChange={handleStockChange}
+              onHomeToggle={handleHomeToggle}
+              showHomeButton={false}
+            />
+          ))}
+        </View>
+      )}
 
       {/* Low Stock Alert */}
       {lowStockItems.length > 0 && (

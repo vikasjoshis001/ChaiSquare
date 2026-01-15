@@ -19,6 +19,7 @@ interface StockState {
   // Data
   items: StockItem[];
   lowStockItems: StockItem[];
+  homeItems: StockItem[];
   recentHistory: StockHistoryWithItem[];
   currentItem: StockItem | null;
   currentItemHistory: StockHistory[];
@@ -41,6 +42,7 @@ interface StockState {
   loadLowStockItems: () => Promise<void>;
   loadRecentHistory: () => Promise<void>;
   loadDashboardData: () => Promise<void>;
+  loadHomeItems: () => Promise<void>;
 
   // CRUD
   createItem: (data: StockItemFormData) => Promise<StockItem>;
@@ -58,6 +60,11 @@ interface StockState {
   unpinItem: (id: string) => Promise<void>;
   getPinnedCount: () => Promise<number>;
 
+  // Home operations
+  addToHome: (id: string) => Promise<boolean>;
+  removeFromHome: (id: string) => Promise<void>;
+  getHomeCount: () => Promise<number>;
+
   // Filters
   setFilters: (filters: Partial<StockFilters>) => void;
   resetFilters: () => void;
@@ -70,6 +77,7 @@ export const useStockStore = create<StockState>((set, get) => ({
   // Initial state
   items: [],
   lowStockItems: [],
+  homeItems: [],
   recentHistory: [],
   currentItem: null,
   currentItemHistory: [],
@@ -138,17 +146,19 @@ export const useStockStore = create<StockState>((set, get) => ({
   loadDashboardData: async () => {
     set({ isLoading: true, error: null });
     try {
-      const [totalCount, lowStockCount, lowStockItems, recentHistory] =
+      const [totalCount, lowStockCount, lowStockItems, homeItems, recentHistory] =
         await Promise.all([
           stockRepository.getTotalCount(),
           stockRepository.getLowStockCount(),
           stockRepository.getLowStockItems(),
+          stockRepository.getHomeItems(),
           historyRepository.getRecent(10),
         ]);
       set({
         totalCount,
         lowStockCount,
         lowStockItems,
+        homeItems,
         recentHistory,
         isLoading: false,
       });
@@ -157,6 +167,16 @@ export const useStockStore = create<StockState>((set, get) => ({
         error: error instanceof Error ? error.message : 'Failed to load dashboard',
         isLoading: false,
       });
+    }
+  },
+
+  // Load home items
+  loadHomeItems: async () => {
+    try {
+      const homeItems = await stockRepository.getHomeItems();
+      set({ homeItems });
+    } catch (error) {
+      console.error('Failed to load home items:', error);
     }
   },
 
@@ -340,6 +360,42 @@ export const useStockStore = create<StockState>((set, get) => ({
       return await stockRepository.getPinnedCount();
     } catch (error) {
       console.error('Failed to get pinned count:', error);
+      return 0;
+    }
+  },
+
+  // Add item to home
+  addToHome: async (id: string) => {
+    try {
+      const success = await stockRepository.addToHome(id);
+      if (success) {
+        await get().loadItems();
+        await get().loadHomeItems();
+      }
+      return success;
+    } catch (error) {
+      console.error('Failed to add item to home:', error);
+      return false;
+    }
+  },
+
+  // Remove item from home
+  removeFromHome: async (id: string) => {
+    try {
+      await stockRepository.removeFromHome(id);
+      await get().loadItems();
+      await get().loadHomeItems();
+    } catch (error) {
+      console.error('Failed to remove item from home:', error);
+    }
+  },
+
+  // Get home count
+  getHomeCount: async () => {
+    try {
+      return await stockRepository.getHomeCount();
+    } catch (error) {
+      console.error('Failed to get home count:', error);
       return 0;
     }
   },

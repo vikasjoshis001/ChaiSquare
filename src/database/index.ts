@@ -3,9 +3,19 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES } from './schema';
+import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES, MIGRATION_V2_TO_V3, CREATE_V3_INDEXES } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;
+
+/**
+ * Check if a column exists in a table.
+ */
+const columnExists = async (database: SQLite.SQLiteDatabase, table: string, column: string): Promise<boolean> => {
+  const result = await database.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${table})`
+  );
+  return result.some(col => col.name === column);
+};
 
 /**
  * Run database migrations if needed.
@@ -24,21 +34,41 @@ const runMigrations = async (database: SQLite.SQLiteDatabase): Promise<void> => 
   }
 
   // Run migrations for existing databases (version 0 means old db without version tracking)
-  if (currentVersion < 2) {
+  // Also run if columns are missing (handles case where version was set but migration failed)
+  const needsV2Migration = currentVersion < 2 || !(await columnExists(database, 'stock_items', 'is_pinned'));
+  const needsV3Migration = currentVersion < 3 || !(await columnExists(database, 'stock_items', 'is_on_home'));
+
+  if (needsV2Migration) {
     console.log('Running migration v1 to v2...');
     for (const migration of MIGRATION_V1_TO_V2) {
       try {
         await database.execAsync(migration);
+        console.log('Migration applied:', migration);
       } catch (error) {
-        // Column might already exist, ignore the error
         console.log('Migration statement skipped (might already exist):', migration);
       }
     }
-    // Create v2 indexes after migration adds the columns
     try {
       await database.execAsync(CREATE_V2_INDEXES);
     } catch (error) {
       console.log('V2 indexes creation skipped (might already exist)');
+    }
+  }
+
+  if (needsV3Migration) {
+    console.log('Running migration v2 to v3...');
+    for (const migration of MIGRATION_V2_TO_V3) {
+      try {
+        await database.execAsync(migration);
+        console.log('Migration applied:', migration);
+      } catch (error) {
+        console.log('Migration statement skipped (might already exist):', migration);
+      }
+    }
+    try {
+      await database.execAsync(CREATE_V3_INDEXES);
+    } catch (error) {
+      console.log('V3 indexes creation skipped (might already exist)');
     }
   }
 

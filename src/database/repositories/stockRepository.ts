@@ -19,6 +19,8 @@ interface StockItemRow {
   custom_date: number | null;
   is_pinned: number;
   pinned_order: number;
+  is_on_home: number;
+  home_order: number;
   created_at: number;
   updated_at: number;
 }
@@ -34,6 +36,8 @@ const rowToStockItem = (row: StockItemRow): StockItem => ({
   customDate: row.custom_date,
   isPinned: row.is_pinned === 1,
   pinnedOrder: row.pinned_order,
+  isOnHome: row.is_on_home === 1,
+  homeOrder: row.home_order,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -50,8 +54,8 @@ export const stockRepository = {
 
     await db.runAsync(
       `INSERT INTO ${TABLES.STOCK_ITEMS}
-       (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, is_on_home, home_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         data.name,
@@ -61,6 +65,8 @@ export const stockRepository = {
         data.minStockLevel,
         data.imageUri ?? null,
         customDate,
+        0,
+        0,
         0,
         0,
         now,
@@ -79,6 +85,8 @@ export const stockRepository = {
       customDate: customDate,
       isPinned: false,
       pinnedOrder: 0,
+      isOnHome: false,
+      homeOrder: 0,
       createdAt: now,
       updatedAt: now,
     };
@@ -280,8 +288,8 @@ export const stockRepository = {
     for (const item of items) {
       await db.runAsync(
         `INSERT OR REPLACE INTO ${TABLES.STOCK_ITEMS}
-         (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, is_on_home, home_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           item.id,
           item.name,
@@ -293,6 +301,8 @@ export const stockRepository = {
           item.customDate,
           item.isPinned ? 1 : 0,
           item.pinnedOrder,
+          item.isOnHome ? 1 : 0,
+          item.homeOrder,
           item.createdAt,
           item.updatedAt,
         ]
@@ -306,17 +316,15 @@ export const stockRepository = {
   async pinItem(id: string): Promise<boolean> {
     const db = getDatabase();
 
-    // Check how many items are already pinned
     const countResult = await db.getFirstAsync<{ count: number }>(
       `SELECT COUNT(*) as count FROM ${TABLES.STOCK_ITEMS} WHERE is_pinned = 1`
     );
     const pinnedCount = countResult?.count ?? 0;
 
     if (pinnedCount >= 3) {
-      return false; // Maximum 3 pinned items
+      return false;
     }
 
-    // Get the next pinned order
     const maxOrderResult = await db.getFirstAsync<{ max_order: number | null }>(
       `SELECT MAX(pinned_order) as max_order FROM ${TABLES.STOCK_ITEMS} WHERE is_pinned = 1`
     );
@@ -348,6 +356,67 @@ export const stockRepository = {
     const db = getDatabase();
     const result = await db.getFirstAsync<{ count: number }>(
       `SELECT COUNT(*) as count FROM ${TABLES.STOCK_ITEMS} WHERE is_pinned = 1`
+    );
+    return result?.count ?? 0;
+  },
+
+  /**
+   * Add item to home screen. Maximum 3 items.
+   */
+  async addToHome(id: string): Promise<boolean> {
+    const db = getDatabase();
+
+    const countResult = await db.getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) as count FROM ${TABLES.STOCK_ITEMS} WHERE is_on_home = 1`
+    );
+    const homeCount = countResult?.count ?? 0;
+
+    if (homeCount >= 3) {
+      return false;
+    }
+
+    const maxOrderResult = await db.getFirstAsync<{ max_order: number | null }>(
+      `SELECT MAX(home_order) as max_order FROM ${TABLES.STOCK_ITEMS} WHERE is_on_home = 1`
+    );
+    const nextOrder = (maxOrderResult?.max_order ?? 0) + 1;
+
+    await db.runAsync(
+      `UPDATE ${TABLES.STOCK_ITEMS} SET is_on_home = 1, home_order = ?, updated_at = ? WHERE id = ?`,
+      [nextOrder, Date.now(), id]
+    );
+
+    return true;
+  },
+
+  /**
+   * Remove item from home screen.
+   */
+  async removeFromHome(id: string): Promise<void> {
+    const db = getDatabase();
+    await db.runAsync(
+      `UPDATE ${TABLES.STOCK_ITEMS} SET is_on_home = 0, home_order = 0, updated_at = ? WHERE id = ?`,
+      [Date.now(), id]
+    );
+  },
+
+  /**
+   * Get items on home screen.
+   */
+  async getHomeItems(): Promise<StockItem[]> {
+    const db = getDatabase();
+    const rows = await db.getAllAsync<StockItemRow>(
+      `SELECT * FROM ${TABLES.STOCK_ITEMS} WHERE is_on_home = 1 ORDER BY home_order ASC`
+    );
+    return rows.map(rowToStockItem);
+  },
+
+  /**
+   * Get count of home items.
+   */
+  async getHomeCount(): Promise<number> {
+    const db = getDatabase();
+    const result = await db.getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) as count FROM ${TABLES.STOCK_ITEMS} WHERE is_on_home = 1`
     );
     return result?.count ?? 0;
   },

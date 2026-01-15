@@ -16,6 +16,8 @@ export interface StockItem {
   customDate: number | null;
   isPinned: boolean;
   pinnedOrder: number;
+  isOnHome: boolean;
+  homeOrder: number;
   createdAt: number;
   updatedAt: number;
 }

@@ -3,7 +3,7 @@
  */
 
 export const DATABASE_NAME = 'chaisquare.db';
-export const DATABASE_VERSION = 2;
+export const DATABASE_VERSION = 3;
 
 // Table names
 export const TABLES = {
@@ -24,6 +24,8 @@ export const CREATE_STOCK_ITEMS_TABLE = `
     custom_date INTEGER,
     is_pinned INTEGER NOT NULL DEFAULT 0,
     pinned_order INTEGER NOT NULL DEFAULT 0,
+    is_on_home INTEGER NOT NULL DEFAULT 0,
+    home_order INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -57,9 +59,20 @@ export const CREATE_BASE_INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_stock_history_created_at ON ${TABLES.STOCK_HISTORY}(created_at);
 `;
 
+// Migration statements for upgrading from v2 to v3
+export const MIGRATION_V2_TO_V3 = [
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN is_on_home INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN home_order INTEGER NOT NULL DEFAULT 0;`,
+];
+
 // Indexes that depend on v2 columns (run after migration)
 export const CREATE_V2_INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_stock_items_pinned ON ${TABLES.STOCK_ITEMS}(is_pinned, pinned_order);
+`;
+
+// Indexes that depend on v3 columns (run after migration)
+export const CREATE_V3_INDEXES = `
+  CREATE INDEX IF NOT EXISTS idx_stock_items_home ON ${TABLES.STOCK_ITEMS}(is_on_home, home_order);
 `;
 
 // All schema creation statements (base schema only)
