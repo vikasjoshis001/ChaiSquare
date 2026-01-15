@@ -1,11 +1,12 @@
 /**
- * Stock item card component.
+ * Stock item card component with premium image background design.
  */
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, TextInput, ImageBackground } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../hooks/useTheme';
 import { SPACING, RADIUS, TYPOGRAPHY, SHADOWS } from '../../constants/theme';
 import { StockItem, isLowStock, isOutOfStock } from '../../types/stock';
@@ -38,12 +39,17 @@ export const StockCard: React.FC<StockCardProps> = ({
   const { pinItem, unpinItem, addToHome, removeFromHome, increaseStock, decreaseStock } = useStockStore();
 
   const [editValue, setEditValue] = useState('1');
-  const [isEditing, setIsEditing] = useState(false);
 
   const category = getCategoryById(item.category);
   const unitLabel = getUnitShortLabel(item.unit);
   const lowStock = isLowStock(item);
   const outOfStock = isOutOfStock(item);
+  const hasImage = !!item.imageUri;
+
+  // Colors for image background mode (light text on dark overlay)
+  const textColor = hasImage ? '#FFFFFF' : colors.text;
+  const secondaryTextColor = hasImage ? 'rgba(255,255,255,0.8)' : colors.textSecondary;
+  const tertiaryTextColor = hasImage ? 'rgba(255,255,255,0.6)' : colors.textTertiary;
 
   const handlePress = () => {
     if (onPress) {
@@ -113,19 +119,8 @@ export const StockCard: React.FC<StockCardProps> = ({
 
   const stockStatus = getStockStatus();
 
-  return (
-    <TouchableOpacity
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface,
-          borderColor: outOfStock ? colors.error : lowStock ? colors.warning : colors.border,
-        },
-        item.isPinned && styles.pinnedContainer,
-      ]}
-      onPress={handlePress}
-      activeOpacity={0.7}
-    >
+  const renderCardContent = () => (
+    <>
       {/* Home indicator */}
       {item.isOnHome && (
         <View style={[styles.homeBadge, { backgroundColor: colors.warning }]}>
@@ -141,10 +136,8 @@ export const StockCard: React.FC<StockCardProps> = ({
       )}
 
       <View style={styles.header}>
-        {/* Image or Category Icon */}
-        {item.imageUri ? (
-          <Image source={{ uri: item.imageUri }} style={styles.itemImage} />
-        ) : (
+        {/* Category Icon (only show when no image) */}
+        {!hasImage && (
           <View
             style={[
               styles.categoryIcon,
@@ -158,11 +151,11 @@ export const StockCard: React.FC<StockCardProps> = ({
             />
           </View>
         )}
-        <View style={styles.headerText}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+        <View style={[styles.headerText, !hasImage && { marginLeft: SPACING.md }]}>
+          <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
             {item.name}
           </Text>
-          <Text style={[styles.category, { color: colors.textSecondary }]}>
+          <Text style={[styles.category, { color: secondaryTextColor }]}>
             {category?.label ?? item.category}
           </Text>
         </View>
@@ -172,7 +165,13 @@ export const StockCard: React.FC<StockCardProps> = ({
           <TouchableOpacity
             style={[
               styles.iconButton,
-              { backgroundColor: item.isOnHome ? colors.warningLight : colors.backgroundSecondary },
+              {
+                backgroundColor: item.isOnHome
+                  ? colors.warning
+                  : hasImage
+                    ? 'rgba(255,255,255,0.2)'
+                    : colors.backgroundSecondary
+              },
             ]}
             onPress={handleHomeToggle}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -180,7 +179,7 @@ export const StockCard: React.FC<StockCardProps> = ({
             <MaterialCommunityIcons
               name={item.isOnHome ? 'star' : 'star-outline'}
               size={18}
-              color={item.isOnHome ? colors.warning : colors.textSecondary}
+              color={item.isOnHome ? '#FFFFFF' : hasImage ? '#FFFFFF' : colors.textSecondary}
             />
           </TouchableOpacity>
         )}
@@ -189,7 +188,13 @@ export const StockCard: React.FC<StockCardProps> = ({
         <TouchableOpacity
           style={[
             styles.iconButton,
-            { backgroundColor: item.isPinned ? colors.primaryLight : colors.backgroundSecondary },
+            {
+              backgroundColor: item.isPinned
+                ? colors.primary
+                : hasImage
+                  ? 'rgba(255,255,255,0.2)'
+                  : colors.backgroundSecondary
+            },
           ]}
           onPress={handlePinToggle}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -197,7 +202,7 @@ export const StockCard: React.FC<StockCardProps> = ({
           <MaterialCommunityIcons
             name={item.isPinned ? 'pin' : 'pin-outline'}
             size={18}
-            color={item.isPinned ? colors.primary : colors.textSecondary}
+            color={item.isPinned ? '#FFFFFF' : hasImage ? '#FFFFFF' : colors.textSecondary}
           />
         </TouchableOpacity>
       </View>
@@ -215,7 +220,7 @@ export const StockCard: React.FC<StockCardProps> = ({
 
       <View style={styles.content}>
         <View style={styles.quantitySection}>
-          <Text style={[styles.quantityLabel, { color: colors.textSecondary }]}>
+          <Text style={[styles.quantityLabel, { color: secondaryTextColor }]}>
             {STRINGS.stock.currentQuantity}
           </Text>
           <View style={styles.quantityRow}>
@@ -223,53 +228,118 @@ export const StockCard: React.FC<StockCardProps> = ({
               style={[
                 styles.quantity,
                 {
-                  color: outOfStock
-                    ? colors.error
-                    : lowStock
-                    ? colors.warning
-                    : colors.text,
+                  color: hasImage
+                    ? '#FFFFFF'
+                    : outOfStock
+                      ? colors.error
+                      : lowStock
+                        ? colors.warning
+                        : colors.text,
                 },
               ]}
             >
               {item.currentQuantity}
             </Text>
-            <Text style={[styles.unit, { color: colors.textSecondary }]}>
+            <Text style={[styles.unit, { color: secondaryTextColor }]}>
               {unitLabel}
             </Text>
           </View>
-          <Text style={[styles.minStock, { color: colors.textTertiary }]}>
+          <Text style={[styles.minStock, { color: tertiaryTextColor }]}>
             Min: {item.minStockLevel} {unitLabel}
           </Text>
         </View>
 
         <View style={styles.actions}>
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.errorLight }]}
+            style={[
+              styles.actionButton,
+              { backgroundColor: hasImage ? 'rgba(239,68,68,0.9)' : colors.errorLight }
+            ]}
             onPress={handleDecrease}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons name="minus" size={20} color={colors.error} />
+            <MaterialCommunityIcons name="minus" size={20} color={hasImage ? '#FFFFFF' : colors.error} />
           </TouchableOpacity>
 
-          <View style={[styles.valueContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border }]}>
+          <View style={[
+            styles.valueContainer,
+            {
+              backgroundColor: hasImage ? 'rgba(255,255,255,0.2)' : colors.backgroundSecondary,
+              borderColor: hasImage ? 'rgba(255,255,255,0.3)' : colors.border
+            }
+          ]}>
             <TextInput
-              style={[styles.valueInput, { color: colors.text }]}
+              style={[styles.valueInput, { color: hasImage ? '#FFFFFF' : colors.text }]}
               value={editValue}
               onChangeText={setEditValue}
               keyboardType="decimal-pad"
               selectTextOnFocus
+              placeholderTextColor={hasImage ? 'rgba(255,255,255,0.5)' : colors.textTertiary}
             />
           </View>
 
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.successLight }]}
+            style={[
+              styles.actionButton,
+              { backgroundColor: hasImage ? 'rgba(34,197,94,0.9)' : colors.successLight }
+            ]}
             onPress={handleIncrease}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons name="plus" size={20} color={colors.success} />
+            <MaterialCommunityIcons name="plus" size={20} color={hasImage ? '#FFFFFF' : colors.success} />
           </TouchableOpacity>
         </View>
       </View>
+    </>
+  );
+
+  // Card with image background
+  if (hasImage) {
+    return (
+      <TouchableOpacity
+        style={[
+          styles.container,
+          styles.imageContainer,
+          {
+            borderColor: outOfStock ? colors.error : lowStock ? colors.warning : 'transparent',
+          },
+          item.isPinned && styles.pinnedContainer,
+        ]}
+        onPress={handlePress}
+        activeOpacity={0.85}
+      >
+        <ImageBackground
+          source={{ uri: item.imageUri! }}
+          style={styles.imageBackground}
+          imageStyle={styles.backgroundImage}
+        >
+          <LinearGradient
+            colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.7)', 'rgba(0,0,0,0.85)']}
+            locations={[0, 0.5, 1]}
+            style={styles.gradient}
+          >
+            {renderCardContent()}
+          </LinearGradient>
+        </ImageBackground>
+      </TouchableOpacity>
+    );
+  }
+
+  // Standard card without image
+  return (
+    <TouchableOpacity
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.surface,
+          borderColor: outOfStock ? colors.error : lowStock ? colors.warning : colors.border,
+        },
+        item.isPinned && styles.pinnedContainer,
+      ]}
+      onPress={handlePress}
+      activeOpacity={0.7}
+    >
+      {renderCardContent()}
     </TouchableOpacity>
   );
 };
@@ -281,7 +351,22 @@ const styles = StyleSheet.create({
     padding: SPACING.base,
     marginBottom: SPACING.md,
     position: 'relative',
-    ...SHADOWS.sm,
+    overflow: 'hidden',
+    ...SHADOWS.md,
+  },
+  imageContainer: {
+    padding: 0,
+    borderWidth: 2,
+  },
+  imageBackground: {
+    width: '100%',
+  },
+  backgroundImage: {
+    borderRadius: RADIUS.lg - 2,
+  },
+  gradient: {
+    padding: SPACING.base,
+    borderRadius: RADIUS.lg - 2,
   },
   pinnedContainer: {
     borderWidth: 2,
@@ -290,23 +375,25 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -6,
     left: 12,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 1,
+    zIndex: 10,
+    ...SHADOWS.sm,
   },
   homeBadge: {
     position: 'absolute',
     top: -6,
     right: 12,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 1,
+    zIndex: 10,
+    ...SHADOWS.sm,
   },
   header: {
     flexDirection: 'row',
@@ -314,37 +401,36 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   categoryIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  itemImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    ...SHADOWS.sm,
   },
   headerText: {
     flex: 1,
-    marginLeft: SPACING.md,
   },
   name: {
-    fontSize: TYPOGRAPHY.fontSize.md,
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.fontSize.lg,
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    textShadowColor: 'rgba(0,0,0,0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   category: {
     fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
     marginTop: 2,
   },
   iconButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: SPACING.xs,
+    ...SHADOWS.sm,
   },
   statusBadge: {
     marginBottom: SPACING.sm,
@@ -359,20 +445,25 @@ const styles = StyleSheet.create({
   },
   quantityLabel: {
     fontSize: TYPOGRAPHY.fontSize.xs,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
     marginBottom: SPACING.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   quantityRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
   },
   quantity: {
-    fontSize: TYPOGRAPHY.fontSize['2xl'],
+    fontSize: TYPOGRAPHY.fontSize['3xl'],
     fontFamily: TYPOGRAPHY.fontFamily.bold,
+    textShadowColor: 'rgba(0,0,0,0.2)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   unit: {
     fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     marginLeft: SPACING.xs,
   },
   minStock: {
@@ -383,29 +474,30 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.xs,
+    gap: SPACING.sm,
   },
   actionButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    ...SHADOWS.sm,
   },
   valueContainer: {
-    minWidth: 50,
-    height: 36,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
+    minWidth: 56,
+    height: 40,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: SPACING.sm,
   },
   valueInput: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.fontSize.md,
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
     textAlign: 'center',
-    minWidth: 30,
+    minWidth: 36,
     padding: 0,
   },
 });

@@ -3,9 +3,10 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
 import { Header, ScreenContainer } from '../../src/components/layout';
@@ -40,6 +41,7 @@ export default function StockDetailScreen() {
   const [category, setCategory] = useState<CategoryId | ''>('');
   const [unit, setUnit] = useState<UnitId | ''>('');
   const [minStock, setMinStock] = useState('');
+  const [imageUri, setImageUri] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showQuantityModal, setShowQuantityModal] = useState(false);
@@ -60,6 +62,7 @@ export default function StockDetailScreen() {
       setCategory(currentItem.category);
       setUnit(currentItem.unit);
       setMinStock(currentItem.minStockLevel.toString());
+      setImageUri(currentItem.imageUri);
     }
   }, [currentItem]);
 
@@ -93,6 +96,56 @@ export default function StockDetailScreen() {
     label: u.label,
   }));
 
+  const pickImage = async () => {
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permissionResult.granted) {
+      Alert.alert('Permission Required', 'Please allow access to photos to add an image.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+
+  const takePhoto = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permissionResult.granted) {
+      Alert.alert('Permission Required', 'Please allow access to camera to take a photo.');
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+
+  const showImageOptions = () => {
+    Alert.alert(
+      'Update Image',
+      'Choose an option',
+      [
+        { text: 'Take Photo', onPress: takePhoto },
+        { text: 'Choose from Gallery', onPress: pickImage },
+        ...(imageUri ? [{ text: 'Remove Image', onPress: () => setImageUri(null), style: 'destructive' as const }] : []),
+        { text: 'Cancel', style: 'cancel' as const },
+      ]
+    );
+  };
+
   const handleSave = async () => {
     const validationErrors = validateStockItem({
       name,
@@ -113,6 +166,7 @@ export default function StockDetailScreen() {
         category: category as CategoryId,
         unit: unit as UnitId,
         minStockLevel: parseFloat(minStock) || 0,
+        imageUri: imageUri,
       });
       setIsEditing(false);
     } catch (error) {
@@ -173,6 +227,34 @@ export default function StockDetailScreen() {
         {isEditing ? (
           // Edit Mode
           <View style={styles.editForm}>
+            {/* Image Picker */}
+            <View style={styles.imageSection}>
+              <Text style={[styles.label, { color: colors.text }]}>Item Image</Text>
+              <TouchableOpacity
+                style={[styles.imageContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                onPress={showImageOptions}
+              >
+                {imageUri ? (
+                  <View style={styles.imageWrapper}>
+                    <Image source={{ uri: imageUri }} style={styles.image} />
+                    <TouchableOpacity
+                      style={[styles.removeImageBtn, { backgroundColor: colors.error }]}
+                      onPress={() => setImageUri(null)}
+                    >
+                      <MaterialCommunityIcons name="close" size={16} color="#fff" />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.imagePlaceholder}>
+                    <MaterialCommunityIcons name="camera-plus" size={40} color={colors.textSecondary} />
+                    <Text style={[styles.imagePlaceholderText, { color: colors.textSecondary }]}>
+                      Tap to add image
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+
             <Input
               label={STRINGS.stock.itemName}
               placeholder={STRINGS.stock.itemNamePlaceholder}
@@ -259,18 +341,25 @@ export default function StockDetailScreen() {
             {/* Main Info Card */}
             <Card style={styles.mainCard}>
               <View style={styles.itemHeader}>
-                <View
-                  style={[
-                    styles.categoryBadge,
-                    { backgroundColor: categoryData?.color ?? colors.primary },
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name={categoryData?.icon as any ?? 'package-variant'}
-                    size={28}
-                    color="#FFFFFF"
+                {currentItem.imageUri ? (
+                  <Image
+                    source={{ uri: currentItem.imageUri }}
+                    style={styles.itemImage}
                   />
-                </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.categoryBadge,
+                      { backgroundColor: categoryData?.color ?? colors.primary },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={categoryData?.icon as any ?? 'package-variant'}
+                      size={28}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                )}
                 <View style={styles.itemInfo}>
                   <Text style={[styles.itemName, { color: colors.text }]}>
                     {currentItem.name}
@@ -492,6 +581,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  itemImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+  },
   itemInfo: {
     flex: 1,
     marginLeft: SPACING.base,
@@ -576,6 +670,51 @@ const styles = StyleSheet.create({
   },
   editForm: {
     paddingTop: SPACING.md,
+  },
+  imageSection: {
+    marginBottom: SPACING.lg,
+  },
+  label: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    marginBottom: SPACING.xs,
+  },
+  imageContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: RADIUS.lg,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  imageWrapper: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  removeImageBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  imagePlaceholder: {
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  imagePlaceholderText: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
   },
   editActions: {
     flexDirection: 'row',
