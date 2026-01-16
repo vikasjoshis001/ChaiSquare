@@ -3,7 +3,8 @@
  */
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions, TextInput, Alert, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions, TextInput, Alert, ImageBackground, Pressable, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,6 +14,9 @@ import { StockItem, isLowStock, isOutOfStock } from '../../types/stock';
 import { getCategoryById } from '../../constants/categories';
 import { getUnitShortLabel } from '../../constants/units';
 import { useStockStore } from '../../stores/useStockStore';
+import { Modal } from '../common/Modal';
+import { Input, Button } from '../common';
+import { STRINGS } from '../../constants/strings';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const GRID_GAP = SPACING.sm;
@@ -33,8 +37,14 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
 }) => {
   const { colors } = useTheme();
   const router = useRouter();
-  const { increaseStock, decreaseStock } = useStockStore();
+  const { increaseStock, decreaseStock, pinItem, unpinItem, addToHome, removeFromHome } = useStockStore();
   const [editValue, setEditValue] = useState('1');
+  const [showMenu, setShowMenu] = useState(false);
+  const [showIncreaseModal, setShowIncreaseModal] = useState(false);
+  const [increaseQty, setIncreaseQty] = useState('');
+  const [increaseNotes, setIncreaseNotes] = useState('');
+  const [increaseDate, setIncreaseDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const category = getCategoryById(item.category);
   const unitLabel = getUnitShortLabel(item.unit);
@@ -50,14 +60,39 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
     }
   };
 
-  const handleIncrease = async () => {
-    const qty = parseFloat(editValue) || 1;
+  const handleOpenIncreaseModal = () => {
+    setIncreaseQty('');
+    setIncreaseNotes('');
+    setIncreaseDate(new Date());
+    setShowIncreaseModal(true);
+  };
+
+  const handleConfirmIncrease = async () => {
+    const qty = parseFloat(increaseQty);
+    if (isNaN(qty) || qty <= 0) return;
+
     try {
-      await increaseStock(item.id, qty);
+      await increaseStock(item.id, qty, increaseNotes || undefined);
+      setShowIncreaseModal(false);
       onStockChange?.();
     } catch (error) {
       Alert.alert('Error', 'Failed to increase stock');
     }
+  };
+
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      setIncreaseDate(selectedDate);
+    }
+  };
+
+  const formatDate = (date: Date): string => {
+    return date.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   const handleDecrease = async () => {
@@ -74,12 +109,112 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
     }
   };
 
-  const statusColor = outOfStock ? colors.error : lowStock ? colors.warning : colors.success;
+  const handlePinToggle = async () => {
+    setShowMenu(false);
+    if (item.isPinned) {
+      await unpinItem(item.id);
+    } else {
+      const success = await pinItem(item.id);
+      if (!success) {
+        Alert.alert('Pin Limit Reached', 'You can only pin up to 3 items. Unpin an item first.');
+      }
+    }
+    onStockChange?.();
+  };
+
+  const handleHomeToggle = async () => {
+    setShowMenu(false);
+    if (item.isOnHome) {
+      await removeFromHome(item.id);
+    } else {
+      const success = await addToHome(item.id);
+      if (!success) {
+        Alert.alert('Home Limit Reached', 'You can only add up to 4 items to home. Remove an item first.');
+      }
+    }
+    onStockChange?.();
+  };
+
+  const borderColor = outOfStock ? colors.error : lowStock ? colors.warning : 'transparent';
+
+  const renderIncreaseModal = () => (
+    <Modal
+      visible={showIncreaseModal}
+      onClose={() => setShowIncreaseModal(false)}
+      title={STRINGS.stock.increaseStock}
+      size="lg"
+      scrollable={false}
+    >
+      <View style={styles.modalContent}>
+        <Text style={[styles.currentStockLabel, { color: colors.textSecondary }]}>
+          Current Stock: {item.currentQuantity} {unitLabel}
+        </Text>
+
+        <Input
+          label={STRINGS.stock.quantity}
+          placeholder={STRINGS.stock.quantityPlaceholder}
+          value={increaseQty}
+          onChangeText={setIncreaseQty}
+          keyboardType="decimal-pad"
+          autoFocus
+        />
+
+        <Input
+          label={STRINGS.stock.notes}
+          placeholder={STRINGS.stock.notesPlaceholder}
+          value={increaseNotes}
+          onChangeText={setIncreaseNotes}
+          multiline
+        />
+
+        {/* Date Picker */}
+        <View style={styles.dateSection}>
+          <Text style={[styles.dateLabel, { color: colors.text }]}>Date</Text>
+          <TouchableOpacity
+            style={[styles.dateButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => setShowDatePicker(true)}
+          >
+            <MaterialCommunityIcons name="calendar" size={24} color={colors.primary} />
+            <Text style={[styles.dateText, { color: colors.text }]}>{formatDate(increaseDate)}</Text>
+          </TouchableOpacity>
+          {showDatePicker && (
+            <DateTimePicker
+              value={increaseDate}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              maximumDate={new Date()}
+            />
+          )}
+        </View>
+
+        <View style={styles.modalActions}>
+          <Button
+            title={STRINGS.common.cancel}
+            onPress={() => setShowIncreaseModal(false)}
+            variant="outline"
+            style={styles.modalButton}
+          />
+          <Button
+            title={STRINGS.stock.confirm}
+            onPress={handleConfirmIncrease}
+            variant="primary"
+            style={styles.modalButton}
+            disabled={!increaseQty || parseFloat(increaseQty) <= 0}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
 
   // Card with image background
   if (hasImage) {
     return (
-      <View style={[styles.container, styles.imageContainer]}>
+      <TouchableOpacity
+        style={[styles.container, styles.imageContainer, { borderColor: borderColor, borderWidth: (lowStock || outOfStock) ? 2 : 0 }]}
+        onPress={handlePress}
+        activeOpacity={0.9}
+      >
         <ImageBackground
           source={{ uri: item.imageUri! }}
           style={styles.imageBackground}
@@ -90,22 +225,17 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
             locations={[0, 0.4, 1]}
             style={styles.gradient}
           >
-            {/* Badges */}
-            <View style={styles.badgesTop}>
-              {item.isOnHome && (
-                <View style={[styles.badge, { backgroundColor: colors.warning }]}>
-                  <MaterialCommunityIcons name="star" size={10} color="#FFFFFF" />
-                </View>
-              )}
-              {item.isPinned && (
-                <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                  <MaterialCommunityIcons name="pin" size={10} color="#FFFFFF" />
-                </View>
-              )}
+            {/* Top Row: Menu */}
+            <View style={styles.topRow}>
+              <View />
+              <TouchableOpacity
+                style={styles.menuButton}
+                onPress={() => setShowMenu(true)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <MaterialCommunityIcons name="dots-horizontal" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
-
-            {/* Status dot */}
-            <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
 
             {/* Spacer to push content down */}
             <View style={styles.spacer} />
@@ -113,11 +243,9 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
             {/* Content at bottom */}
             <View style={styles.imageContent}>
               {/* Item Name */}
-              <TouchableOpacity onPress={handlePress}>
-                <Text style={styles.imageName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-              </TouchableOpacity>
+              <Text style={styles.imageName} numberOfLines={1}>
+                {item.name}
+              </Text>
 
               {/* Quantity Display */}
               <View style={styles.quantityDisplay}>
@@ -149,7 +277,7 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
 
                 <TouchableOpacity
                   style={[styles.stepperButton, styles.stepperButtonImage, { backgroundColor: 'rgba(34,197,94,0.9)' }]}
-                  onPress={handleIncrease}
+                  onPress={handleOpenIncreaseModal}
                   activeOpacity={0.7}
                 >
                   <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
@@ -158,38 +286,65 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
             </View>
           </LinearGradient>
         </ImageBackground>
-      </View>
+
+        {/* Dropdown Menu with Backdrop */}
+        {showMenu && (
+          <>
+            <Pressable style={styles.backdrop} onPress={() => setShowMenu(false)} />
+            <View style={[styles.dropdown, { backgroundColor: colors.surface }]}>
+              <TouchableOpacity style={styles.dropdownOption} onPress={handleHomeToggle}>
+                <MaterialCommunityIcons
+                  name={item.isOnHome ? 'star' : 'star-outline'}
+                  size={18}
+                  color={item.isOnHome ? colors.warning : colors.text}
+                />
+                <Text style={[styles.dropdownText, { color: colors.text }]}>
+                  {item.isOnHome ? 'Remove' : 'Add Home'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.dropdownOption} onPress={handlePinToggle}>
+                <MaterialCommunityIcons
+                  name={item.isPinned ? 'pin-off' : 'pin'}
+                  size={18}
+                  color={item.isPinned ? colors.primary : colors.text}
+                />
+                <Text style={[styles.dropdownText, { color: colors.text }]}>
+                  {item.isPinned ? 'Unpin' : 'Pin'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
+        {/* Increase Stock Modal */}
+        {renderIncreaseModal()}
+      </TouchableOpacity>
     );
   }
 
   // Card without image
   return (
-    <View
+    <TouchableOpacity
       style={[
         styles.container,
         styles.noImageContainer,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.border,
+          borderColor: (lowStock || outOfStock) ? borderColor : colors.border,
+          borderWidth: (lowStock || outOfStock) ? 2 : 1,
         },
       ]}
+      onPress={handlePress}
+      activeOpacity={0.9}
     >
-      {/* Badges */}
-      <View style={styles.badgesTop}>
-        {item.isOnHome && (
-          <View style={[styles.badge, { backgroundColor: colors.warning }]}>
-            <MaterialCommunityIcons name="star" size={10} color="#FFFFFF" />
-          </View>
-        )}
-        {item.isPinned && (
-          <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-            <MaterialCommunityIcons name="pin" size={10} color="#FFFFFF" />
-          </View>
-        )}
-      </View>
-
-      {/* Status dot */}
-      <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+      {/* Menu Button - Top Right */}
+      <TouchableOpacity
+        style={styles.menuButtonAbsolute}
+        onPress={() => setShowMenu(true)}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <MaterialCommunityIcons name="dots-horizontal" size={20} color={colors.textSecondary} />
+      </TouchableOpacity>
 
       {/* Category Icon at top */}
       <View style={[styles.iconContainer, { backgroundColor: category?.color ?? colors.primary }]}>
@@ -206,11 +361,9 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
       {/* Content at bottom - same structure as image card */}
       <View style={styles.noImageContent}>
         {/* Item Name */}
-        <TouchableOpacity onPress={handlePress}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-            {item.name}
-          </Text>
-        </TouchableOpacity>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+          {item.name}
+        </Text>
 
         {/* Quantity Display */}
         <View style={styles.quantityDisplay}>
@@ -253,14 +406,46 @@ export const StockGridItem: React.FC<StockGridItemProps> = ({
 
           <TouchableOpacity
             style={[styles.stepperButton, { backgroundColor: colors.successLight }]}
-            onPress={handleIncrease}
+            onPress={handleOpenIncreaseModal}
             activeOpacity={0.7}
           >
             <MaterialCommunityIcons name="plus" size={16} color={colors.success} />
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+
+      {/* Dropdown Menu with Backdrop */}
+      {showMenu && (
+        <>
+          <Pressable style={styles.backdrop} onPress={() => setShowMenu(false)} />
+          <View style={[styles.dropdown, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <TouchableOpacity style={styles.dropdownOption} onPress={handleHomeToggle}>
+              <MaterialCommunityIcons
+                name={item.isOnHome ? 'star' : 'star-outline'}
+                size={18}
+                color={item.isOnHome ? colors.warning : colors.text}
+              />
+              <Text style={[styles.dropdownText, { color: colors.text }]}>
+                {item.isOnHome ? 'Remove' : 'Add Home'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.dropdownOption} onPress={handlePinToggle}>
+              <MaterialCommunityIcons
+                name={item.isPinned ? 'pin-off' : 'pin'}
+                size={18}
+                color={item.isPinned ? colors.primary : colors.text}
+              />
+              <Text style={[styles.dropdownText, { color: colors.text }]}>
+                {item.isPinned ? 'Unpin' : 'Pin'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+      {/* Increase Stock Modal */}
+      {renderIncreaseModal()}
+    </TouchableOpacity>
   );
 };
 
@@ -310,28 +495,57 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  badgesTop: {
-    position: 'absolute',
-    top: SPACING.xs,
-    right: SPACING.xs,
+  topRow: {
     flexDirection: 'row',
-    gap: 4,
-    zIndex: 10,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.xs,
   },
-  badge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+  menuButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusDot: {
+  menuButtonAbsolute: {
     position: 'absolute',
     top: SPACING.xs,
-    left: SPACING.xs,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    right: SPACING.xs,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 99,
+  },
+  dropdown: {
+    position: 'absolute',
+    top: 36,
+    right: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    zIndex: 100,
+    ...SHADOWS.md,
+  },
+  dropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+  },
+  dropdownText: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
   },
   iconContainer: {
     width: 44,
@@ -339,16 +553,17 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: SPACING.sm,
     marginBottom: SPACING.xs,
   },
   name: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontSize: TYPOGRAPHY.fontSize.lg,
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     textAlign: 'center',
     marginBottom: 2,
   },
   imageName: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontSize: TYPOGRAPHY.fontSize.lg,
     fontFamily: TYPOGRAPHY.fontFamily.bold,
     textAlign: 'center',
     color: '#FFFFFF',
@@ -413,5 +628,41 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     minWidth: 26,
     padding: 0,
+  },
+  modalContent: {
+    paddingTop: SPACING.sm,
+  },
+  currentStockLabel: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    marginBottom: SPACING.md,
+  },
+  dateSection: {
+    marginBottom: SPACING.md,
+  },
+  dateLabel: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    marginBottom: SPACING.xs,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    gap: SPACING.sm,
+  },
+  dateText: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    marginTop: SPACING.md,
+  },
+  modalButton: {
+    flex: 1,
   },
 });

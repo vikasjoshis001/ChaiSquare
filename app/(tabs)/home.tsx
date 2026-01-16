@@ -2,14 +2,14 @@
  * Home/Dashboard screen.
  */
 
-import React, { useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
+import React, { useEffect, useCallback, useState, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
-import { ScreenContainer, Card, Badge, EmptyState } from '../../src/components';
+import { ScreenContainer, Card, Badge, EmptyState, TeaLoader } from '../../src/components';
 import { StockHistoryItem, StockGridItem } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
@@ -28,8 +28,23 @@ export default function HomeScreen() {
     loadDashboardData,
   } = useStockStore();
 
+  const [showLoader, setShowLoader] = useState(false);
+  const isFirstMount = useRef(true);
+
   useEffect(() => {
-    loadDashboardData();
+    const loadWithMinTime = async () => {
+      // Skip loader on first app launch (splash screen handles it)
+      if (isFirstMount.current) {
+        isFirstMount.current = false;
+        await loadDashboardData();
+        return;
+      }
+      setShowLoader(true);
+      const minTime = new Promise(resolve => setTimeout(resolve, 2500));
+      await Promise.all([loadDashboardData(), minTime]);
+      setShowLoader(false);
+    };
+    loadWithMinTime();
   }, []);
 
   const handleAddStock = () => {
@@ -47,6 +62,15 @@ export default function HomeScreen() {
   const handleStockChange = useCallback(() => {
     loadDashboardData();
   }, [loadDashboardData]);
+
+  // Show loader when loading (minimum 2.5 seconds)
+  if (showLoader) {
+    return (
+      <View style={[styles.loaderContainer, { backgroundColor: colors.background }]}>
+        <TeaLoader message="Preparing your dashboard..." />
+      </View>
+    );
+  }
 
   return (
     <ScreenContainer scrollable refreshing={isLoading} onRefresh={loadDashboardData}>
@@ -230,6 +254,9 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  loaderContainer: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

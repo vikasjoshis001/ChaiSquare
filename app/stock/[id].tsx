@@ -3,9 +3,10 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, ScrollView, Image, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
@@ -48,6 +49,8 @@ export default function StockDetailScreen() {
   const [quantityAction, setQuantityAction] = useState<'in' | 'out'>('in');
   const [quantityValue, setQuantityValue] = useState('');
   const [quantityNotes, setQuantityNotes] = useState('');
+  const [quantityDate, setQuantityDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -187,7 +190,23 @@ export default function StockDetailScreen() {
     setQuantityAction(action);
     setQuantityValue('');
     setQuantityNotes('');
+    setQuantityDate(new Date());
     setShowQuantityModal(true);
+  };
+
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      setQuantityDate(selectedDate);
+    }
+  };
+
+  const formatDate = (date: Date): string => {
+    return date.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   const handleQuantityConfirm = async () => {
@@ -497,6 +516,8 @@ export default function StockDetailScreen() {
         title={
           quantityAction === 'in' ? STRINGS.stock.increaseStock : STRINGS.stock.decreaseStock
         }
+        size="lg"
+        scrollable={false}
       >
         <Input
           label={STRINGS.stock.quantity}
@@ -513,6 +534,26 @@ export default function StockDetailScreen() {
           onChangeText={setQuantityNotes}
           multiline
         />
+        {/* Date Picker */}
+        <View style={styles.dateSection}>
+          <Text style={[styles.dateLabel, { color: colors.text }]}>Date</Text>
+          <TouchableOpacity
+            style={[styles.dateButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => setShowDatePicker(true)}
+          >
+            <MaterialCommunityIcons name="calendar" size={24} color={colors.primary} />
+            <Text style={[styles.dateText, { color: colors.text }]}>{formatDate(quantityDate)}</Text>
+          </TouchableOpacity>
+          {showDatePicker && (
+            <DateTimePicker
+              value={quantityDate}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              maximumDate={new Date()}
+            />
+          )}
+        </View>
         <View style={styles.modalActions}>
           <Button
             title={STRINGS.common.cancel}
@@ -740,5 +781,25 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
+  },
+  dateSection: {
+    marginBottom: SPACING.md,
+  },
+  dateLabel: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    marginBottom: SPACING.xs,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    gap: SPACING.sm,
+  },
+  dateText: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
   },
 });

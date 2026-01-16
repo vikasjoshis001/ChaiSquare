@@ -2,14 +2,14 @@
  * Stock list screen.
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
-import { ScreenContainer, Input, EmptyState, Modal } from '../../src/components';
+import { ScreenContainer, Input, EmptyState, Modal, TeaLoader } from '../../src/components';
 import { StockCard, StockListItem, StockGridItem, GRID_ITEM_WIDTH } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
@@ -36,6 +36,8 @@ export default function StockScreen() {
 
   const [showCategoryFilter, setShowCategoryFilter] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('card');
+  const [showLoader, setShowLoader] = useState(false);
+  const isFirstMount = useRef(true);
 
   const getNextViewMode = (): ViewMode => {
     switch (viewMode) {
@@ -54,12 +56,28 @@ export default function StockScreen() {
   };
 
   useEffect(() => {
-    // Check if lowStock filter from params
-    if (params.lowStock === 'true') {
-      setFilters({ showLowStockOnly: true });
-    } else {
-      loadItems();
-    }
+    const loadWithMinTime = async () => {
+      // Skip loader on first app launch (splash screen handles it)
+      if (isFirstMount.current) {
+        isFirstMount.current = false;
+        if (params.lowStock === 'true') {
+          setFilters({ showLowStockOnly: true });
+        } else {
+          setFilters({ showLowStockOnly: false });
+        }
+        return;
+      }
+      setShowLoader(true);
+      const minTime = new Promise(resolve => setTimeout(resolve, 2500));
+      // Check if lowStock filter from params
+      if (params.lowStock === 'true') {
+        await Promise.all([setFilters({ showLowStockOnly: true }), minTime]);
+      } else {
+        await Promise.all([setFilters({ showLowStockOnly: false }), minTime]);
+      }
+      setShowLoader(false);
+    };
+    loadWithMinTime();
   }, [params.lowStock]);
 
   const handleAddStock = () => {
@@ -112,6 +130,15 @@ export default function StockScreen() {
   };
 
   const selectedCategory = CATEGORIES.find((c) => c.id === filters.category);
+
+  // Show loader when loading (minimum 2.5 seconds)
+  if (showLoader) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <TeaLoader message="Brewing your inventory..." />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

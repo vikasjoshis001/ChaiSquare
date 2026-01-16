@@ -3,7 +3,10 @@
  */
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, TextInput, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, TextInput, ImageBackground, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Modal } from '../common/Modal';
+import { Input, Button } from '../common';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -39,6 +42,11 @@ export const StockCard: React.FC<StockCardProps> = ({
   const { pinItem, unpinItem, addToHome, removeFromHome, increaseStock, decreaseStock } = useStockStore();
 
   const [editValue, setEditValue] = useState('1');
+  const [showIncreaseModal, setShowIncreaseModal] = useState(false);
+  const [increaseQty, setIncreaseQty] = useState('');
+  const [increaseNotes, setIncreaseNotes] = useState('');
+  const [increaseDate, setIncreaseDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const category = getCategoryById(item.category);
   const unitLabel = getUnitShortLabel(item.unit);
@@ -107,6 +115,41 @@ export const StockCard: React.FC<StockCardProps> = ({
     }
   };
 
+  const handleOpenIncreaseModal = () => {
+    setIncreaseQty('');
+    setIncreaseNotes('');
+    setIncreaseDate(new Date());
+    setShowIncreaseModal(true);
+  };
+
+  const handleConfirmIncrease = async () => {
+    const qty = parseFloat(increaseQty);
+    if (isNaN(qty) || qty <= 0) return;
+
+    try {
+      await increaseStock(item.id, qty, increaseNotes || undefined);
+      setShowIncreaseModal(false);
+      onStockChange?.();
+    } catch (error) {
+      Alert.alert('Error', 'Failed to increase stock');
+    }
+  };
+
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      setIncreaseDate(selectedDate);
+    }
+  };
+
+  const formatDate = (date: Date): string => {
+    return date.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
   const getStockStatus = () => {
     if (outOfStock) {
       return { variant: 'error' as const, label: STRINGS.stock.outOfStock };
@@ -121,20 +164,6 @@ export const StockCard: React.FC<StockCardProps> = ({
 
   const renderCardContent = () => (
     <>
-      {/* Home indicator */}
-      {item.isOnHome && (
-        <View style={[styles.homeBadge, { backgroundColor: colors.warning }]}>
-          <MaterialCommunityIcons name="star" size={12} color="#FFFFFF" />
-        </View>
-      )}
-
-      {/* Pin indicator */}
-      {item.isPinned && (
-        <View style={[styles.pinnedBadge, { backgroundColor: colors.primary }]}>
-          <MaterialCommunityIcons name="pin" size={12} color="#FFFFFF" />
-        </View>
-      )}
-
       <View style={styles.header}>
         {/* Category Icon (only show when no image) */}
         {!hasImage && (
@@ -283,7 +312,7 @@ export const StockCard: React.FC<StockCardProps> = ({
               styles.actionButton,
               { backgroundColor: hasImage ? 'rgba(34,197,94,0.9)' : colors.successLight }
             ]}
-            onPress={handleIncrease}
+            onPress={handleOpenIncreaseModal}
             activeOpacity={0.7}
           >
             <MaterialCommunityIcons name="plus" size={20} color={hasImage ? '#FFFFFF' : colors.success} />
@@ -293,54 +322,130 @@ export const StockCard: React.FC<StockCardProps> = ({
     </>
   );
 
+  const renderIncreaseModal = () => (
+    <Modal
+      visible={showIncreaseModal}
+      onClose={() => setShowIncreaseModal(false)}
+      title={STRINGS.stock.increaseStock}
+      size="lg"
+      scrollable={false}
+    >
+      <View style={styles.modalContent}>
+        <Text style={[styles.currentStockLabel, { color: colors.textSecondary }]}>
+          Current Stock: {item.currentQuantity} {unitLabel}
+        </Text>
+
+        <Input
+          label={STRINGS.stock.quantity}
+          placeholder={STRINGS.stock.quantityPlaceholder}
+          value={increaseQty}
+          onChangeText={setIncreaseQty}
+          keyboardType="decimal-pad"
+          autoFocus
+        />
+
+        <Input
+          label={STRINGS.stock.notes}
+          placeholder={STRINGS.stock.notesPlaceholder}
+          value={increaseNotes}
+          onChangeText={setIncreaseNotes}
+          multiline
+        />
+
+        {/* Date Picker */}
+        <View style={styles.dateSection}>
+          <Text style={[styles.dateLabel, { color: colors.text }]}>Date</Text>
+          <TouchableOpacity
+            style={[styles.dateButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => setShowDatePicker(true)}
+          >
+            <MaterialCommunityIcons name="calendar" size={24} color={colors.primary} />
+            <Text style={[styles.dateText, { color: colors.text }]}>{formatDate(increaseDate)}</Text>
+          </TouchableOpacity>
+          {showDatePicker && (
+            <DateTimePicker
+              value={increaseDate}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onDateChange}
+              maximumDate={new Date()}
+            />
+          )}
+        </View>
+
+        <View style={styles.modalActions}>
+          <Button
+            title={STRINGS.common.cancel}
+            onPress={() => setShowIncreaseModal(false)}
+            variant="outline"
+            style={styles.modalButton}
+          />
+          <Button
+            title={STRINGS.stock.confirm}
+            onPress={handleConfirmIncrease}
+            variant="primary"
+            style={styles.modalButton}
+            disabled={!increaseQty || parseFloat(increaseQty) <= 0}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+
   // Card with image background
   if (hasImage) {
     return (
-      <TouchableOpacity
-        style={[
-          styles.container,
-          styles.imageContainer,
-          {
-            borderColor: outOfStock ? colors.error : lowStock ? colors.warning : 'transparent',
-          },
-          item.isPinned && styles.pinnedContainer,
-        ]}
-        onPress={handlePress}
-        activeOpacity={0.85}
-      >
-        <ImageBackground
-          source={{ uri: item.imageUri! }}
-          style={styles.imageBackground}
-          imageStyle={styles.backgroundImage}
+      <>
+        <TouchableOpacity
+          style={[
+            styles.container,
+            styles.imageContainer,
+            {
+              borderColor: outOfStock ? colors.error : lowStock ? colors.warning : 'transparent',
+            },
+            item.isPinned && styles.pinnedContainer,
+          ]}
+          onPress={handlePress}
+          activeOpacity={0.85}
         >
-          <LinearGradient
-            colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.7)', 'rgba(0,0,0,0.85)']}
-            locations={[0, 0.5, 1]}
-            style={styles.gradient}
+          <ImageBackground
+            source={{ uri: item.imageUri! }}
+            style={styles.imageBackground}
+            imageStyle={styles.backgroundImage}
           >
-            {renderCardContent()}
-          </LinearGradient>
-        </ImageBackground>
-      </TouchableOpacity>
+            <LinearGradient
+              colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.7)', 'rgba(0,0,0,0.85)']}
+              locations={[0, 0.5, 1]}
+              style={styles.gradient}
+            >
+              {renderCardContent()}
+            </LinearGradient>
+          </ImageBackground>
+        </TouchableOpacity>
+        {renderIncreaseModal()}
+      </>
     );
   }
 
   // Standard card without image
   return (
-    <TouchableOpacity
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface,
-          borderColor: outOfStock ? colors.error : lowStock ? colors.warning : colors.border,
-        },
-        item.isPinned && styles.pinnedContainer,
-      ]}
-      onPress={handlePress}
-      activeOpacity={0.7}
-    >
-      {renderCardContent()}
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.surface,
+            borderColor: outOfStock ? colors.error : lowStock ? colors.warning : colors.border,
+          },
+          item.isPinned && styles.pinnedContainer,
+        ]}
+        onPress={handlePress}
+        activeOpacity={0.7}
+      >
+        {renderCardContent()}
+      </TouchableOpacity>
+      {renderIncreaseModal()}
+    </>
   );
 };
 
@@ -371,30 +476,6 @@ const styles = StyleSheet.create({
   pinnedContainer: {
     borderWidth: 2,
   },
-  pinnedBadge: {
-    position: 'absolute',
-    top: -6,
-    left: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    zIndex: 10,
-    ...SHADOWS.sm,
-  },
-  homeBadge: {
-    position: 'absolute',
-    top: -6,
-    right: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    zIndex: 10,
-    ...SHADOWS.sm,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -412,7 +493,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   name: {
-    fontSize: TYPOGRAPHY.fontSize.lg,
+    fontSize: TYPOGRAPHY.fontSize.md,
     fontFamily: TYPOGRAPHY.fontFamily.bold,
     textShadowColor: 'rgba(0,0,0,0.3)',
     textShadowOffset: { width: 0, height: 1 },
@@ -499,5 +580,41 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     minWidth: 36,
     padding: 0,
+  },
+  modalContent: {
+    paddingTop: SPACING.sm,
+  },
+  currentStockLabel: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    marginBottom: SPACING.md,
+  },
+  dateSection: {
+    marginBottom: SPACING.md,
+  },
+  dateLabel: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    marginBottom: SPACING.xs,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    gap: SPACING.sm,
+  },
+  dateText: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    marginTop: SPACING.md,
+  },
+  modalButton: {
+    flex: 1,
   },
 });

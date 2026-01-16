@@ -25,6 +25,7 @@ interface ModalProps {
   children: React.ReactNode;
   showCloseButton?: boolean;
   size?: 'sm' | 'md' | 'lg' | 'full';
+  scrollable?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -34,6 +35,7 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   showCloseButton = true,
   size = 'md',
+  scrollable = true,
 }) => {
   const theme = useTheme();
   const { colors } = theme;
@@ -71,7 +73,7 @@ export const Modal: React.FC<ModalProps> = ({
                   {
                     backgroundColor: colors.surface,
                     width: getWidth(),
-                    maxHeight: size === 'full' ? '100%' : '80%',
+                    maxHeight: (size === 'full' || size === 'lg') ? '100%' : '80%',
                     borderRadius: size === 'full' ? 0 : RADIUS.xl,
                   },
                 ]}
@@ -100,13 +102,19 @@ export const Modal: React.FC<ModalProps> = ({
                     )}
                   </View>
                 )}
-                <ScrollView
-                  style={styles.body}
-                  showsVerticalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {children}
-                </ScrollView>
+                {scrollable ? (
+                  <ScrollView
+                    style={styles.body}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {children}
+                  </ScrollView>
+                ) : (
+                  <View style={styles.body}>
+                    {children}
+                  </View>
+                )}
               </View>
             </KeyboardAvoidingView>
           </TouchableWithoutFeedback>
