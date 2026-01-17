@@ -2,13 +2,15 @@
  * History screen - displays all stock activity with infinite scroll.
  */
 
-import React, { useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
-import { Card } from '../../src/components';
+import { Card, TeaLoader } from '../../src/components';
 import { StockHistoryItem } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, TYPOGRAPHY } from '../../src/constants/theme';
@@ -44,8 +46,11 @@ const getDateKey = (timestamp: number): string => {
 };
 
 export default function HistoryScreen() {
+  const router = useRouter();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const [isBackgroundRefreshing, setIsBackgroundRefreshing] = useState(false);
+  const [isFirstLoad, setIsFirstLoad] = useState(true);
 
   const {
     allHistory,
@@ -56,9 +61,31 @@ export default function HistoryScreen() {
     loadMoreHistory,
   } = useStockStore();
 
+  // Initial load with minimum display time
   useEffect(() => {
-    loadAllHistory(true);
-  }, [loadAllHistory]);
+    if (isFirstLoad) {
+      const minDisplayTime = 1500; // 1.5 seconds
+      
+      Promise.all([
+        loadAllHistory(true),
+        new Promise(resolve => setTimeout(resolve, minDisplayTime))
+      ]).finally(() => {
+        setIsFirstLoad(false);
+      });
+    }
+  }, [isFirstLoad, loadAllHistory]);
+
+  // Background refresh when screen comes into focus (not on first load)
+  useFocusEffect(
+    useCallback(() => {
+      if (!isFirstLoad) {
+        setIsBackgroundRefreshing(true);
+        loadAllHistory(true).finally(() => {
+          setIsBackgroundRefreshing(false);
+        });
+      }
+    }, [loadAllHistory, isFirstLoad])
+  );
 
   const handleRefresh = useCallback(() => {
     loadAllHistory(true);
@@ -89,19 +116,47 @@ export default function HistoryScreen() {
     return Array.from(groups.values());
   }, [allHistory]);
 
-  const renderDateHeader = (dateLabel: string) => (
-    <View style={styles.dateHeader}>
-      <View style={[styles.dateLine, { backgroundColor: colors.border }]} />
-      <Text style={[styles.dateText, { color: colors.textSecondary, backgroundColor: colors.background }]}>
-        {dateLabel}
-      </Text>
-      <View style={[styles.dateLine, { backgroundColor: colors.border }]} />
-    </View>
-  );
+  const renderDateHeader = (dateLabel: string, dateKey: string) => {
+    const handleDatePress = () => {
+      // Get start and end of the selected date
+      const selectedDate = new Date(dateKey);
+      const startOfDay = new Date(selectedDate.setHours(0, 0, 0, 0));
+      const endOfDay = new Date(selectedDate.setHours(23, 59, 59, 999));
+      
+      // Navigate to first item of that date, passing date parameters
+      const firstItemOfDay = groupedHistory.find(g => g.date === dateKey)?.data[0];
+      if (firstItemOfDay) {
+        router.push({
+          pathname: `/stock/history/${firstItemOfDay.stockItemId}`,
+          params: {
+            startDate: startOfDay.getTime().toString(),
+            endDate: endOfDay.getTime().toString(),
+          }
+        });
+      }
+    };
+
+    return (
+      <TouchableOpacity
+        style={styles.dateHeader}
+        onPress={handleDatePress}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.dateLine, { backgroundColor: colors.border }]} />
+        <View style={styles.dateTextContainer}>
+          <Text style={[styles.dateText, { color: colors.textSecondary }]}>
+            {dateLabel}
+          </Text>
+          <MaterialCommunityIcons name="chevron-right" size={16} color={colors.textTertiary} />
+        </View>
+        <View style={[styles.dateLine, { backgroundColor: colors.border }]} />
+      </TouchableOpacity>
+    );
+  };
 
   const renderItem = ({ item }: { item: DateGroup }) => (
     <View style={styles.dateSection}>
-      {renderDateHeader(item.dateLabel)}
+      {renderDateHeader(item.dateLabel, item.date)}
       {item.data.map((history) => (
         <StockHistoryItem
           key={history.id}
@@ -142,8 +197,27 @@ export default function HistoryScreen() {
     </Card>
   );
 
+  // Show tea loader on first load or background refresh
+  if (isLoading || (isBackgroundRefreshing && groupedHistory.length === 0)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <TeaLoader message="Loading history..." />
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Background refresh indicator */}
+      {isBackgroundRefreshing && (
+        <View style={styles.backgroundRefreshIndicator}>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={[styles.refreshText, { color: colors.textSecondary }]}>
+            Updating history...
+          </Text>
+        </View>
+      )}
+
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + SPACING.md }]}>
         <Text style={[styles.title, { color: colors.text }]}>
@@ -160,7 +234,7 @@ export default function HistoryScreen() {
           styles.listContent,
           groupedHistory.length === 0 && styles.emptyList,
         ]}
-        refreshing={isLoading}
+        refreshing={false} // Disable manual refresh indicator
         onRefresh={handleRefresh}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.3}
@@ -187,6 +261,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: SPACING.base,
     paddingBottom: SPACING.xl,
+    flexGrow: 1,
   },
   emptyList: {
     flex: 1,
@@ -209,6 +284,38 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     paddingHorizontal: SPACING.md,
   },
+  loadingText: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+  },
+  backgroundRefreshIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.sm,
+    gap: SPACING.xs,
+    backgroundColor: 'transparent',
+  },
+  refreshText: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+  },
+  dateTextContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  loadingMore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  loadingMoreText: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+  },
   emptyCard: {
     padding: SPACING.xl,
     marginTop: SPACING.xl,
@@ -226,16 +333,5 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     marginTop: SPACING.xs,
-  },
-  loadingMore: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: SPACING.lg,
-    gap: SPACING.sm,
-  },
-  loadingText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
   },
 });

@@ -35,6 +35,8 @@ export default function StockScreen() {
   } = useStockStore();
 
   const [showCategoryFilter, setShowCategoryFilter] = useState(false);
+  const [showSortOptions, setShowSortOptions] = useState(false);
+  const [showFilterOptions, setShowFilterOptions] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('card');
   const [showLoader, setShowLoader] = useState(false);
   const isFirstMount = useRef(true);
@@ -53,6 +55,99 @@ export default function StockScreen() {
       case 'list': return 'view-list';
       case 'grid': return 'view-grid';
     }
+  };
+
+  const sortOptions = [
+    { value: 'updatedAt', label: 'Recently Updated', icon: 'clock' },
+    { value: 'createdAt', label: 'Recently Added', icon: 'plus-circle' },
+    { value: 'name', label: 'Name (A-Z)', icon: 'sort-alphabetical-ascending' },
+    { value: 'name-desc', label: 'Name (Z-A)', icon: 'sort-alphabetical-descending' },
+    { value: 'quantity', label: 'Stock (Low to High)', icon: 'sort-numeric-ascending' },
+    { value: 'quantity-desc', label: 'Stock (High to Low)', icon: 'sort-numeric-descending' },
+    { value: 'category', label: 'Category', icon: 'shape' },
+  ];
+
+  const filterOptions = [
+    { value: 'all', label: 'All Items', icon: 'view-grid' },
+    { value: 'lowStock', label: 'Low Stock', icon: 'alert' },
+    { value: 'outOfStock', label: 'Out of Stock', icon: 'alert-circle' },
+    { value: 'inStock', label: 'In Stock', icon: 'check-circle' },
+    { value: 'pinned', label: 'Pinned Items', icon: 'pin' },
+    { value: 'onHome', label: 'Home Items', icon: 'home' },
+  ];
+
+  const handleSortSelect = (value: string) => {
+    let sortBy: any = value;
+    let sortDirection: any = 'asc';
+    
+    // Handle descending cases
+    if (value.includes('-desc')) {
+      sortBy = value.replace('-desc', '');
+      sortDirection = 'desc';
+    }
+    
+    setFilters({ sortBy, sortDirection });
+    setShowSortOptions(false);
+  };
+
+  const handleFilterSelect = (value: string) => {
+    switch (value) {
+      case 'all':
+        setFilters({ 
+          search: '', 
+          showLowStockOnly: false,
+          category: 'all',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc'
+        });
+        break;
+      case 'lowStock':
+        setFilters({ 
+          search: '', 
+          showLowStockOnly: true,
+          category: 'all',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc'
+        });
+        break;
+      case 'outOfStock':
+        setFilters({ 
+          search: 'outOfStock', 
+          showLowStockOnly: false,
+          category: 'all',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc'
+        });
+        break;
+      case 'inStock':
+        setFilters({ 
+          search: 'inStock', 
+          showLowStockOnly: false,
+          category: 'all',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc'
+        });
+        break;
+      case 'pinned':
+        setFilters({ 
+          search: 'pinned', 
+          showLowStockOnly: false,
+          category: 'all',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc'
+        });
+        break;
+      case 'onHome':
+        setFilters({ 
+          search: 'home', 
+          showLowStockOnly: false,
+          category: 'all',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc'
+        });
+        break;
+    }
+    setShowFilterOptions(false);
   };
 
   useEffect(() => {
@@ -168,6 +263,67 @@ export default function StockScreen() {
           />
         </View>
 
+        {/* Sort Button */}
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
+          onPress={() => setShowSortOptions(true)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="sort"
+            size={20}
+            color={colors.icon}
+          />
+        </TouchableOpacity>
+
+        {/* Filter Button */}
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            {
+              backgroundColor: colors.surface,
+              borderColor: (filters.showLowStockOnly || filters.category !== 'all' || 
+                filters.search === 'pinned' || filters.search === 'home' || 
+                filters.search === 'outOfStock' || filters.search === 'inStock') ? colors.primary : colors.border,
+            },
+          ]}
+          onPress={() => setShowFilterOptions(true)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="filter-variant"
+            size={20}
+            color={(filters.showLowStockOnly || filters.category !== 'all' || 
+              filters.search === 'pinned' || filters.search === 'home' || 
+              filters.search === 'outOfStock' || filters.search === 'inStock') ? colors.primary : colors.icon}
+          />
+        </TouchableOpacity>
+
+        {/* Category Filter */}
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            {
+              backgroundColor: colors.surface,
+              borderColor: filters.category !== 'all' ? colors.primary : colors.border,
+            },
+          ]}
+          onPress={() => setShowCategoryFilter(true)}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name="shape"
+            size={20}
+            color={filters.category !== 'all' ? colors.primary : colors.icon}
+          />
+        </TouchableOpacity>
+
         {/* View Mode Toggle */}
         <TouchableOpacity
           style={[
@@ -186,25 +342,6 @@ export default function StockScreen() {
             color={colors.primary}
           />
         </TouchableOpacity>
-
-        {/* Category Filter */}
-        <TouchableOpacity
-          style={[
-            styles.filterButton,
-            {
-              backgroundColor: colors.surface,
-              borderColor: filters.category !== 'all' ? colors.primary : colors.border,
-            },
-          ]}
-          onPress={() => setShowCategoryFilter(true)}
-          activeOpacity={0.7}
-        >
-          <MaterialCommunityIcons
-            name="filter-variant"
-            size={20}
-            color={filters.category !== 'all' ? colors.primary : colors.icon}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* Category Chips */}
@@ -219,6 +356,44 @@ export default function StockScreen() {
               {selectedCategory?.label}
             </Text>
             <MaterialCommunityIcons name="close" size={16} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Sort Indicator */}
+      {filters.sortBy !== 'updatedAt' && (
+        <View style={styles.activeFilter}>
+          <TouchableOpacity
+            style={[styles.chip, { backgroundColor: colors.primaryLight }]}
+            onPress={() => setFilters({ sortBy: 'updatedAt', sortDirection: 'desc' })}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.chipText, { color: colors.primary }]}>
+              Sorted: {sortOptions.find(opt => opt.value === filters.sortBy || 
+                (filters.sortBy === opt.value.replace('-desc', '') && filters.sortDirection === 'desc' && opt.value.includes('-desc')))?.label}
+            </Text>
+            <MaterialCommunityIcons name="close" size={16} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Filter Indicator */}
+      {(filters.showLowStockOnly || filters.search === 'pinned' || filters.search === 'home' || 
+        filters.search === 'outOfStock' || filters.search === 'inStock') && (
+        <View style={styles.activeFilter}>
+          <TouchableOpacity
+            style={[styles.chip, { backgroundColor: colors.warningLight }]}
+            onPress={() => setFilters({ search: '', showLowStockOnly: false, category: 'all' })}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.chipText, { color: colors.warning }]}>
+              {filters.showLowStockOnly ? 'Low Stock' : 
+               filters.search === 'pinned' ? 'Pinned' :
+               filters.search === 'home' ? 'Home Items' :
+               filters.search === 'outOfStock' ? 'Out of Stock' :
+               filters.search === 'inStock' ? 'In Stock' : 'Filtered'}
+            </Text>
+            <MaterialCommunityIcons name="close" size={16} color={colors.warning} />
           </TouchableOpacity>
         </View>
       )}
@@ -330,6 +505,116 @@ export default function StockScreen() {
         ))}
       </Modal>
 
+      {/* Sort Options Modal */}
+      <Modal
+        visible={showSortOptions}
+        onClose={() => setShowSortOptions(false)}
+        title="Sort By"
+      >
+        {sortOptions.map((option) => (
+          <TouchableOpacity
+            key={option.value}
+            style={[
+              styles.categoryOption,
+              {
+                backgroundColor: 
+                  (filters.sortBy === option.value || 
+                   (filters.sortBy === option.value.replace('-desc', '') && filters.sortDirection === 'desc' && option.value.includes('-desc'))) 
+                  ? colors.primaryLight : 'transparent',
+              },
+            ]}
+            onPress={() => handleSortSelect(option.value)}
+          >
+            <View style={[styles.categoryIcon, { backgroundColor: colors.primary }]}>
+              <MaterialCommunityIcons
+                name={option.icon as any}
+                size={18}
+                color="#FFFFFF"
+              />
+            </View>
+            <Text
+              style={[
+                styles.categoryOptionText,
+                {
+                  color: 
+                    (filters.sortBy === option.value || 
+                     (filters.sortBy === option.value.replace('-desc', '') && filters.sortDirection === 'desc' && option.value.includes('-desc'))) 
+                    ? colors.primary : colors.text,
+                  flex: 1,
+                },
+              ]}
+            >
+              {option.label}
+            </Text>
+            {((filters.sortBy === option.value) || 
+              (filters.sortBy === option.value.replace('-desc', '') && filters.sortDirection === 'desc' && option.value.includes('-desc'))) && (
+              <MaterialCommunityIcons name="check" size={20} color={colors.primary} />
+            )}
+          </TouchableOpacity>
+        ))}
+      </Modal>
+
+      {/* Filter Options Modal */}
+      <Modal
+        visible={showFilterOptions}
+        onClose={() => setShowFilterOptions(false)}
+        title="Filter By"
+      >
+        {filterOptions.map((option) => (
+          <TouchableOpacity
+            key={option.value}
+            style={[
+              styles.categoryOption,
+              {
+                backgroundColor: 
+                  (option.value === 'all' && !filters.showLowStockOnly && filters.category === 'all' && !filters.search) ||
+                  (option.value === 'lowStock' && filters.showLowStockOnly) ||
+                  (option.value === 'outOfStock' && filters.search === 'outOfStock') ||
+                  (option.value === 'inStock' && filters.search === 'inStock') ||
+                  (option.value === 'pinned' && filters.search === 'pinned') ||
+                  (option.value === 'onHome' && filters.search === 'home')
+                  ? colors.primaryLight : 'transparent',
+              },
+            ]}
+            onPress={() => handleFilterSelect(option.value)}
+          >
+            <View style={[styles.categoryIcon, { backgroundColor: colors.primary }]}>
+              <MaterialCommunityIcons
+                name={option.icon as any}
+                size={18}
+                color="#FFFFFF"
+              />
+            </View>
+            <Text
+              style={[
+                styles.categoryOptionText,
+                {
+                  color: 
+                    (option.value === 'all' && !filters.showLowStockOnly && filters.category === 'all' && !filters.search) ||
+                    (option.value === 'lowStock' && filters.showLowStockOnly) ||
+                    (option.value === 'outOfStock' && filters.search === 'outOfStock') ||
+                    (option.value === 'inStock' && filters.search === 'inStock') ||
+                    (option.value === 'pinned' && filters.search === 'pinned') ||
+                    (option.value === 'onHome' && filters.search === 'home')
+                    ? colors.primary : colors.text,
+                  flex: 1,
+                },
+              ]}
+            >
+              {option.label}
+            </Text>
+            {((option.value === 'all' && !filters.showLowStockOnly && filters.category === 'all' && !filters.search) ||
+              (option.value === 'lowStock' && filters.showLowStockOnly) ||
+              (option.value === 'outOfStock' && filters.search === 'outOfStock') ||
+              (option.value === 'inStock' && filters.search === 'inStock') ||
+              (option.value === 'pinned' && filters.search === 'pinned') ||
+              (option.value === 'onHome' && filters.search === 'home')) && (
+              <MaterialCommunityIcons name="check" size={20} color={colors.primary} />
+            )}
+          </TouchableOpacity>
+        ))}
+      </Modal>
+
     </View>
   );
 }
@@ -369,7 +654,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   filterButton: {
-    width: 48,
+    width: 44,
     height: 48,
     borderRadius: RADIUS.md,
     borderWidth: 1.5,

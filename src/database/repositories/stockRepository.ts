@@ -103,8 +103,18 @@ export const stockRepository = {
 
     // Apply search filter
     if (filters?.search) {
-      conditions.push('name LIKE ?');
-      params.push(`%${filters.search}%`);
+      if (filters.search === 'pinned') {
+        conditions.push('is_pinned = 1');
+      } else if (filters.search === 'home') {
+        conditions.push('is_on_home = 1');
+      } else if (filters.search === 'outOfStock') {
+        conditions.push('current_quantity = 0');
+      } else if (filters.search === 'inStock') {
+        conditions.push('current_quantity > 0');
+      } else {
+        conditions.push('name LIKE ?');
+        params.push(`%${filters.search}%`);
+      }
     }
 
     // Apply category filter
@@ -115,7 +125,7 @@ export const stockRepository = {
 
     // Apply low stock filter
     if (filters?.showLowStockOnly) {
-      conditions.push('current_quantity <= min_stock_level');
+      conditions.push('current_quantity <= min_stock_level AND current_quantity > 0');
     }
 
     // Build WHERE clause

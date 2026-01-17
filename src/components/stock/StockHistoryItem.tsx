@@ -3,8 +3,9 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../hooks/useTheme';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../constants/theme';
 import { StockHistory, StockHistoryWithItem } from '../../types/history';
@@ -16,6 +17,7 @@ interface StockHistoryItemProps {
   itemName?: string;
   unitLabel?: string;
   showItemName?: boolean;
+  onPress?: (history: StockHistory | StockHistoryWithItem) => void;
 }
 
 export const StockHistoryItem: React.FC<StockHistoryItemProps> = ({
@@ -23,8 +25,10 @@ export const StockHistoryItem: React.FC<StockHistoryItemProps> = ({
   itemName,
   unitLabel = '',
   showItemName = false,
+  onPress,
 }) => {
   const { colors } = useTheme();
+  const router = useRouter();
 
   const isIn = history.type === 'in';
   const historyWithItem = history as StockHistoryWithItem;
@@ -36,8 +40,24 @@ export const StockHistoryItem: React.FC<StockHistoryItemProps> = ({
     : unitLabel;
   const imageUri = showItemName ? historyWithItem.itemImageUri : null;
 
+  const handlePress = () => {
+    if (onPress) {
+      onPress(history);
+    } else if (showItemName) {
+      // Default navigation when showing item name
+      const historyWithItem = history as StockHistoryWithItem;
+      if (historyWithItem.stockItemId) {
+        router.push(`/stock/history/${historyWithItem.stockItemId}`);
+      }
+    }
+  };
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface }]}>
+    <TouchableOpacity
+      style={[styles.container, { backgroundColor: colors.surface }]}
+      onPress={handlePress}
+      activeOpacity={0.7}
+    >
       {/* Left: Image or Icon */}
       <View style={styles.imageContainer}>
         {imageUri ? (
@@ -110,7 +130,7 @@ export const StockHistoryItem: React.FC<StockHistoryItemProps> = ({
           )}
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 };
 
