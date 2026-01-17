@@ -50,7 +50,9 @@ function AppContent() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.background },
-        animation: 'slide_from_right',
+        animation: 'default',
+        gestureEnabled: true,
+        fullScreenGestureEnabled: true,
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -59,31 +61,37 @@ function AppContent() {
         name="stock/add"
         options={{
           presentation: 'modal',
-          animation: 'slide_from_bottom',
+          animation: 'default',
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
         }}
       />
       <Stack.Screen
         name="stock/[id]"
         options={{
-          animation: 'slide_from_right',
+          animation: 'default',
+          gestureEnabled: true,
         }}
       />
       <Stack.Screen
         name="stock/history/[id]"
         options={{
-          animation: 'slide_from_right',
+          animation: 'default',
+          gestureEnabled: true,
         }}
       />
       <Stack.Screen
         name="backup"
         options={{
-          animation: 'slide_from_right',
+          animation: 'default',
+          gestureEnabled: true,
         }}
       />
       <Stack.Screen
         name="categories"
         options={{
-          animation: 'slide_from_right',
+          animation: 'default',
+          gestureEnabled: true,
         }}
       />
     </Stack>

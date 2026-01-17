@@ -13,10 +13,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Animated,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
-import { SPACING, RADIUS, TYPOGRAPHY, Z_INDEX } from '../../constants/theme';
+import { SPACING, RADIUS, TYPOGRAPHY, Z_INDEX, ANIMATION } from '../../constants/theme';
 
 interface ModalProps {
   visible: boolean;
@@ -40,6 +41,43 @@ export const Modal: React.FC<ModalProps> = ({
   const theme = useTheme();
   const { colors } = theme;
 
+  // Animation values
+  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+  const scaleAnim = React.useRef(new Animated.Value(0.9)).current;
+
+  React.useEffect(() => {
+    if (visible) {
+      // Fade in and scale animation
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: ANIMATION.normal,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          tension: 100,
+          friction: 8,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      // Fade out and scale animation
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: ANIMATION.fast,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 0.9,
+          duration: ANIMATION.fast,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [visible, fadeAnim, scaleAnim]);
+
   const getWidth = () => {
     switch (size) {
       case 'sm':
@@ -57,17 +95,20 @@ export const Modal: React.FC<ModalProps> = ({
     <RNModal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
+        <Animated.View style={[styles.overlay, { 
+          backgroundColor: colors.overlay,
+          opacity: fadeAnim 
+        }]}>
           <TouchableWithoutFeedback>
             <KeyboardAvoidingView
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               style={styles.keyboardView}
             >
-              <View
+              <Animated.View
                 style={[
                   styles.content,
                   {
@@ -75,6 +116,8 @@ export const Modal: React.FC<ModalProps> = ({
                     width: getWidth(),
                     maxHeight: (size === 'full' || size === 'lg') ? '100%' : '80%',
                     borderRadius: size === 'full' ? 0 : RADIUS.xl,
+                    opacity: fadeAnim,
+                    transform: [{ scale: scaleAnim }],
                   },
                 ]}
               >
@@ -115,14 +158,14 @@ export const Modal: React.FC<ModalProps> = ({
                    <View style={styles.body}>
                      {children}
                    </View>
-                 )}
-              </View>
-            </KeyboardAvoidingView>
-          </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
-    </RNModal>
-  );
+)}
+               </Animated.View>
+             </KeyboardAvoidingView>
+           </TouchableWithoutFeedback>
+         </Animated.View>
+       </TouchableWithoutFeedback>
+     </RNModal>
+   );
 };
 
 const styles = StyleSheet.create({

@@ -3,12 +3,12 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useIsDarkMode } from '../../hooks/useTheme';
-import { SPACING, TYPOGRAPHY } from '../../constants/theme';
+import { SPACING, TYPOGRAPHY, ANIMATION } from '../../constants/theme';
 
 interface HeaderProps {
   title: string;
@@ -35,12 +35,46 @@ export const Header: React.FC<HeaderProps> = ({
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  // Animation values
+  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+  const slideAnim = React.useRef(new Animated.Value(-20)).current;
+
+  React.useEffect(() => {
+    // Fade in and slide up animation
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: ANIMATION.normal,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: ANIMATION.normal,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
+
   const handleBack = () => {
-    if (onBackPress) {
-      onBackPress();
-    } else {
-      router.back();
-    }
+    // Animate out before navigation
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: ANIMATION.fast,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: -20,
+        duration: ANIMATION.fast,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      if (onBackPress) {
+        onBackPress();
+      } else {
+        router.back();
+      }
+    });
   };
 
   return (
@@ -49,12 +83,14 @@ export const Header: React.FC<HeaderProps> = ({
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={transparent ? 'transparent' : colors.background}
       />
-      <View
+      <Animated.View
         style={[
           styles.container,
           {
             paddingTop: insets.top + SPACING.sm,
             backgroundColor: transparent ? 'transparent' : colors.background,
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
           },
         ]}
       >
@@ -106,7 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
             </TouchableOpacity>
           )}
         </View>
-      </View>
+      </Animated.View>
     </>
   );
 };
