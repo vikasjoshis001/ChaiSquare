@@ -135,7 +135,9 @@ export default function AddStockScreen() {
         imageUri: imageUri,
         customDate: customDate.getTime(),
       });
-      router.back();
+      
+      // Navigate to stock management screen after successfully adding
+      router.replace('/(tabs)/stock');
     } catch (error) {
       Alert.alert(STRINGS.common.error, STRINGS.errors.databaseError);
     }
