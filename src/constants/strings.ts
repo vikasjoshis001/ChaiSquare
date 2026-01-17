@@ -18,6 +18,7 @@ export const STRINGS = {
   navigation: {
     home: 'Home',
     stock: 'Stock',
+    history: 'History',
     settings: 'Settings',
     backup: 'Backup & Restore',
     addStock: 'Add Stock',

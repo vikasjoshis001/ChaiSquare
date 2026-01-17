@@ -80,6 +80,12 @@ function AppContent() {
           animation: 'slide_from_right',
         }}
       />
+      <Stack.Screen
+        name="categories"
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
     </Stack>
   );
 }

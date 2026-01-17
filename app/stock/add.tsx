@@ -10,11 +10,12 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
+import { useCategoryStore } from '../../src/stores/useCategoryStore';
 import { Header, ScreenContainer } from '../../src/components/layout';
 import { Input, Button, Select, SelectOption } from '../../src/components/common';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, TYPOGRAPHY, BORDER_RADIUS } from '../../src/constants/theme';
-import { CATEGORIES, CategoryId } from '../../src/constants/categories';
+import { CategoryId } from '../../src/constants/categories';
 import { UNITS, UnitId } from '../../src/constants/units';
 import { validateStockItem, hasErrors } from '../../src/utils/validators';
 
@@ -22,6 +23,7 @@ export default function AddStockScreen() {
   const router = useRouter();
   const colors = useColors();
   const { createItem, isLoading } = useStockStore();
+  const { categories } = useCategoryStore();
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<CategoryId | ''>('');
@@ -97,7 +99,7 @@ export default function AddStockScreen() {
     });
   };
 
-  const categoryOptions: SelectOption[] = CATEGORIES.map((cat) => ({
+  const categoryOptions: SelectOption[] = categories.map((cat) => ({
     value: cat.id,
     label: cat.label,
     icon: cat.icon as any,

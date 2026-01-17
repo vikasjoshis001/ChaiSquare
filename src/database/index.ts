@@ -3,7 +3,7 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES, MIGRATION_V2_TO_V3, CREATE_V3_INDEXES } from './schema';
+import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES, MIGRATION_V2_TO_V3, CREATE_V3_INDEXES, MIGRATION_V3_TO_V4 } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;
 
@@ -15,6 +15,17 @@ const columnExists = async (database: SQLite.SQLiteDatabase, table: string, colu
     `PRAGMA table_info(${table})`
   );
   return result.some(col => col.name === column);
+};
+
+/**
+ * Check if a table exists.
+ */
+const tableExists = async (database: SQLite.SQLiteDatabase, table: string): Promise<boolean> => {
+  const result = await database.getFirstAsync<{ name: string }>(
+    `SELECT name FROM sqlite_master WHERE type='table' AND name=?`,
+    [table]
+  );
+  return !!result;
 };
 
 /**
@@ -69,6 +80,20 @@ const runMigrations = async (database: SQLite.SQLiteDatabase): Promise<void> => 
       await database.execAsync(CREATE_V3_INDEXES);
     } catch (error) {
       console.log('V3 indexes creation skipped (might already exist)');
+    }
+  }
+
+  // Run v4 migration (categories table)
+  const needsV4Migration = currentVersion < 4 || !(await tableExists(database, 'categories'));
+  if (needsV4Migration) {
+    console.log('Running migration v3 to v4...');
+    for (const migration of MIGRATION_V3_TO_V4) {
+      try {
+        await database.execAsync(migration);
+        console.log('Migration applied:', migration);
+      } catch (error) {
+        console.log('Migration statement skipped (might already exist):', migration);
+      }
     }
   }
 

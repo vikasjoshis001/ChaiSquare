@@ -10,12 +10,13 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
+import { useCategoryStore } from '../../src/stores/useCategoryStore';
 import { Header, ScreenContainer } from '../../src/components/layout';
 import { Input, Button, Select, SelectOption, Card, Badge, Modal } from '../../src/components/common';
 import { StockHistoryItem } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
-import { CATEGORIES, CategoryId, getCategoryById } from '../../src/constants/categories';
+import { CategoryId, getCategoryById } from '../../src/constants/categories';
 import { UNITS, UnitId, getUnitShortLabel } from '../../src/constants/units';
 import { validateStockItem, hasErrors } from '../../src/utils/validators';
 import { isLowStock, isOutOfStock } from '../../src/types/stock';
@@ -36,6 +37,8 @@ export default function StockDetailScreen() {
     increaseStock,
     decreaseStock,
   } = useStockStore();
+
+  const { categories } = useCategoryStore();
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
@@ -82,12 +85,12 @@ export default function StockDetailScreen() {
     );
   }
 
-  const categoryData = getCategoryById(currentItem.category);
+  const categoryData = getCategoryById(currentItem.category, categories);
   const unitLabel = getUnitShortLabel(currentItem.unit);
   const lowStock = isLowStock(currentItem);
   const outOfStock = isOutOfStock(currentItem);
 
-  const categoryOptions: SelectOption[] = CATEGORIES.map((cat) => ({
+  const categoryOptions: SelectOption[] = categories.map((cat) => ({
     value: cat.id,
     label: cat.label,
     icon: cat.icon as any,

@@ -7,10 +7,10 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme, useColors } from '../../src/hooks/useTheme';
+import { useColors } from '../../src/hooks/useTheme';
 import { useStockStore } from '../../src/stores/useStockStore';
-import { ScreenContainer, Card, Badge, EmptyState, TeaLoader } from '../../src/components';
-import { StockHistoryItem, StockGridItem } from '../../src/components/stock';
+import { ScreenContainer, TeaLoader } from '../../src/components';
+import { StockGridItem } from '../../src/components/stock';
 import { STRINGS } from '../../src/constants/strings';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../src/constants/theme';
 
@@ -23,7 +23,6 @@ export default function HomeScreen() {
     totalCount,
     lowStockCount,
     homeItems,
-    recentHistory,
     isLoading,
     loadDashboardData,
   } = useStockStore();
@@ -60,7 +59,7 @@ export default function HomeScreen() {
   };
 
   const handleStockChange = useCallback(() => {
-    loadDashboardData();
+    loadDashboardData(true); // Silent refresh - no loading indicator
   }, [loadDashboardData]);
 
   // Show loader when loading (minimum 2.5 seconds)
@@ -206,49 +205,6 @@ export default function HomeScreen() {
           </View>
         </View>
       )}
-
-
-
-      {/* Recent Activity */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {STRINGS.home.recentActivity}
-          </Text>
-          {recentHistory.length > 0 && (
-            <TouchableOpacity onPress={handleViewStock}>
-              <Text style={[styles.viewAllLink, { color: colors.primary }]}>
-                {STRINGS.home.viewAll}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {recentHistory.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <View style={styles.emptyContent}>
-              <MaterialCommunityIcons
-                name="history"
-                size={32}
-                color={colors.iconSecondary}
-              />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                {STRINGS.home.noActivity}
-              </Text>
-            </View>
-          </Card>
-        ) : (
-          <View>
-            {recentHistory.slice(0, 5).map((history) => (
-              <StockHistoryItem
-                key={history.id}
-                history={history}
-                showItemName
-              />
-            ))}
-          </View>
-        )}
-      </View>
     </ScreenContainer>
   );
 }
@@ -332,16 +288,5 @@ const styles = StyleSheet.create({
   viewAllLink: {
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-  },
-  emptyCard: {
-    padding: SPACING.xl,
-  },
-  emptyContent: {
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
-    marginTop: SPACING.sm,
   },
 });

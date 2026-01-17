@@ -3,12 +3,13 @@
  */
 
 export const DATABASE_NAME = 'chaisquare.db';
-export const DATABASE_VERSION = 3;
+export const DATABASE_VERSION = 4;
 
 // Table names
 export const TABLES = {
   STOCK_ITEMS: 'stock_items',
   STOCK_HISTORY: 'stock_history',
+  CATEGORIES: 'categories',
 } as const;
 
 // SQL statements for creating tables
@@ -75,9 +76,28 @@ export const CREATE_V3_INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_stock_items_home ON ${TABLES.STOCK_ITEMS}(is_on_home, home_order);
 `;
 
+// Categories table for custom categories
+export const CREATE_CATEGORIES_TABLE = `
+  CREATE TABLE IF NOT EXISTS ${TABLES.CATEGORIES} (
+    id TEXT PRIMARY KEY NOT NULL,
+    label TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    color TEXT NOT NULL,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+`;
+
+// Migration statements for upgrading from v3 to v4
+export const MIGRATION_V3_TO_V4 = [
+  CREATE_CATEGORIES_TABLE,
+];
+
 // All schema creation statements (base schema only)
 export const SCHEMA_STATEMENTS = [
   CREATE_STOCK_ITEMS_TABLE,
   CREATE_STOCK_HISTORY_TABLE,
+  CREATE_CATEGORIES_TABLE,
   CREATE_BASE_INDEXES,
 ];

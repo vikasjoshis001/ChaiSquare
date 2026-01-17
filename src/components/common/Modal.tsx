@@ -102,19 +102,20 @@ export const Modal: React.FC<ModalProps> = ({
                     )}
                   </View>
                 )}
-                {scrollable ? (
-                  <ScrollView
-                    style={styles.body}
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    {children}
-                  </ScrollView>
-                ) : (
-                  <View style={styles.body}>
-                    {children}
-                  </View>
-                )}
+{scrollable ? (
+                   <ScrollView
+                     style={styles.body}
+                     contentContainerStyle={styles.scrollContent}
+                     showsVerticalScrollIndicator={false}
+                     keyboardShouldPersistTaps="handled"
+                   >
+                     {children}
+                   </ScrollView>
+                 ) : (
+                   <View style={styles.body}>
+                     {children}
+                   </View>
+                 )}
               </View>
             </KeyboardAvoidingView>
           </TouchableWithoutFeedback>
@@ -156,6 +157,9 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.lg,
+    paddingBottom: SPACING.xl,
+  },
+  scrollContent: {
+    paddingBottom: SPACING['2xl'],
   },
 });

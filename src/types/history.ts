@@ -16,6 +16,7 @@ export interface StockHistory {
 export interface StockHistoryWithItem extends StockHistory {
   itemName: string;
   itemUnit: string;
+  itemImageUri: string | null;
 }
 
 export interface StockHistoryFormData {

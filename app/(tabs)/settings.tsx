@@ -32,6 +32,10 @@ export default function SettingsScreen() {
     router.push('/backup');
   };
 
+  const handleCategories = () => {
+    router.push('/categories');
+  };
+
   const handleInstagram = async () => {
     try {
       await Linking.openURL(STRINGS.app.instagramUrl);
@@ -127,6 +131,35 @@ export default function SettingsScreen() {
           {STRINGS.settings.data}
         </Text>
         <Card padding={0}>
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={handleCategories}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.settingIcon, { backgroundColor: '#E8F5E9' }]}>
+              <MaterialCommunityIcons
+                name="shape"
+                size={22}
+                color="#4CAF50"
+              />
+            </View>
+            <View style={styles.settingContent}>
+              <Text style={[styles.settingTitle, { color: colors.text }]}>
+                Categories
+              </Text>
+              <Text style={[styles.settingDescription, { color: colors.textSecondary }]}>
+                Add or manage stock categories
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={24}
+              color={colors.iconSecondary}
+            />
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+
           <TouchableOpacity
             style={styles.settingItem}
             onPress={handleBackup}

@@ -21,6 +21,7 @@ interface StockState {
   lowStockItems: StockItem[];
   homeItems: StockItem[];
   recentHistory: StockHistoryWithItem[];
+  allHistory: StockHistoryWithItem[];
   currentItem: StockItem | null;
   currentItemHistory: StockHistory[];
 
@@ -36,13 +37,21 @@ interface StockState {
   totalCount: number;
   lowStockCount: number;
 
+  // Pagination
+  historyPage: number;
+  historyHasMore: boolean;
+  historyTotal: number;
+  isLoadingMore: boolean;
+
   // Actions
   loadItems: () => Promise<void>;
   refreshItems: () => Promise<void>;
   loadLowStockItems: () => Promise<void>;
   loadRecentHistory: () => Promise<void>;
-  loadDashboardData: () => Promise<void>;
+  loadDashboardData: (silent?: boolean) => Promise<void>;
   loadHomeItems: () => Promise<void>;
+  loadAllHistory: (reset?: boolean) => Promise<void>;
+  loadMoreHistory: () => Promise<void>;
 
   // CRUD
   createItem: (data: StockItemFormData) => Promise<StockItem>;
@@ -79,6 +88,7 @@ export const useStockStore = create<StockState>((set, get) => ({
   lowStockItems: [],
   homeItems: [],
   recentHistory: [],
+  allHistory: [],
   currentItem: null,
   currentItemHistory: [],
   filters: DEFAULT_STOCK_FILTERS,
@@ -87,6 +97,10 @@ export const useStockStore = create<StockState>((set, get) => ({
   error: null,
   totalCount: 0,
   lowStockCount: 0,
+  historyPage: 0,
+  historyHasMore: true,
+  historyTotal: 0,
+  isLoadingMore: false,
 
   // Load all items with filters
   loadItems: async () => {
@@ -142,9 +156,11 @@ export const useStockStore = create<StockState>((set, get) => ({
     }
   },
 
-  // Load all dashboard data
-  loadDashboardData: async () => {
-    set({ isLoading: true, error: null });
+  // Load all dashboard data (silent = true skips loading indicator)
+  loadDashboardData: async (silent = false) => {
+    if (!silent) {
+      set({ isLoading: true, error: null });
+    }
     try {
       const [totalCount, lowStockCount, lowStockItems, homeItems, recentHistory] =
         await Promise.all([
@@ -177,6 +193,51 @@ export const useStockStore = create<StockState>((set, get) => ({
       set({ homeItems });
     } catch (error) {
       console.error('Failed to load home items:', error);
+    }
+  },
+
+  // Load all history with pagination (reset = true for initial/refresh)
+  loadAllHistory: async (reset = false) => {
+    if (reset) {
+      set({ isLoading: true, error: null, historyPage: 0, allHistory: [] });
+    }
+    try {
+      const page = reset ? 0 : get().historyPage;
+      const result = await historyRepository.getPaginated(page, 20);
+      set({
+        allHistory: reset ? result.data : [...get().allHistory, ...result.data],
+        historyHasMore: result.hasMore,
+        historyTotal: result.total,
+        historyPage: page,
+        isLoading: false,
+      });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to load history',
+        isLoading: false,
+      });
+    }
+  },
+
+  // Load more history (pagination)
+  loadMoreHistory: async () => {
+    const { isLoadingMore, historyHasMore } = get();
+    if (isLoadingMore || !historyHasMore) return;
+
+    set({ isLoadingMore: true });
+    try {
+      const nextPage = get().historyPage + 1;
+      const result = await historyRepository.getPaginated(nextPage, 20);
+      set({
+        allHistory: [...get().allHistory, ...result.data],
+        historyHasMore: result.hasMore,
+        historyTotal: result.total,
+        historyPage: nextPage,
+        isLoadingMore: false,
+      });
+    } catch (error) {
+      set({ isLoadingMore: false });
+      console.error('Failed to load more history:', error);
     }
   },
 
@@ -268,7 +329,6 @@ export const useStockStore = create<StockState>((set, get) => ({
 
   // Increase stock
   increaseStock: async (id: string, quantity: number, notes?: string) => {
-    set({ isLoading: true, error: null });
     try {
       const item = await stockRepository.getById(id);
       if (!item) throw new Error('Item not found');
@@ -277,15 +337,11 @@ export const useStockStore = create<StockState>((set, get) => ({
       await stockRepository.updateQuantity(id, newQuantity);
       await historyRepository.create(id, 'in', quantity, notes);
 
-      // Refresh data
-      await get().loadItemById(id);
-      await get().loadItemHistory(id);
-      await get().loadDashboardData();
-      set({ isLoading: false });
+      // Refresh dashboard silently (no loading indicator)
+      await get().loadDashboardData(true);
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to increase stock',
-        isLoading: false,
       });
       throw error;
     }
@@ -293,7 +349,6 @@ export const useStockStore = create<StockState>((set, get) => ({
 
   // Decrease stock
   decreaseStock: async (id: string, quantity: number, notes?: string) => {
-    set({ isLoading: true, error: null });
     try {
       const item = await stockRepository.getById(id);
       if (!item) throw new Error('Item not found');
@@ -302,15 +357,11 @@ export const useStockStore = create<StockState>((set, get) => ({
       await stockRepository.updateQuantity(id, newQuantity);
       await historyRepository.create(id, 'out', quantity, notes);
 
-      // Refresh data
-      await get().loadItemById(id);
-      await get().loadItemHistory(id);
-      await get().loadDashboardData();
-      set({ isLoading: false });
+      // Refresh dashboard silently (no loading indicator)
+      await get().loadDashboardData(true);
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to decrease stock',
-        isLoading: false,
       });
       throw error;
     }

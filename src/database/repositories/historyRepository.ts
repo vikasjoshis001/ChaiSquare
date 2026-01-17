@@ -19,6 +19,7 @@ interface HistoryRow {
 interface HistoryWithItemRow extends HistoryRow {
   item_name: string;
   item_unit: string;
+  item_image_uri: string | null;
 }
 
 const rowToHistory = (row: HistoryRow): StockHistory => ({
@@ -34,6 +35,7 @@ const rowToHistoryWithItem = (row: HistoryWithItemRow): StockHistoryWithItem => 
   ...rowToHistory(row),
   itemName: row.item_name,
   itemUnit: row.item_unit,
+  itemImageUri: row.item_image_uri,
 });
 
 export const historyRepository = {
@@ -88,7 +90,7 @@ export const historyRepository = {
   async getRecent(limit = 20): Promise<StockHistoryWithItem[]> {
     const db = getDatabase();
     const rows = await db.getAllAsync<HistoryWithItemRow>(
-      `SELECT h.*, i.name as item_name, i.unit as item_unit
+      `SELECT h.*, i.name as item_name, i.unit as item_unit, i.image_uri as item_image_uri
        FROM ${TABLES.STOCK_HISTORY} h
        JOIN ${TABLES.STOCK_ITEMS} i ON h.stock_item_id = i.id
        ORDER BY h.created_at DESC
@@ -96,6 +98,38 @@ export const historyRepository = {
       [limit]
     );
     return rows.map(rowToHistoryWithItem);
+  },
+
+  /**
+   * Get paginated history across all items.
+   */
+  async getPaginated(page = 0, pageSize = 20): Promise<{
+    data: StockHistoryWithItem[];
+    hasMore: boolean;
+    total: number;
+  }> {
+    const db = getDatabase();
+    const offset = page * pageSize;
+
+    const [rows, countResult] = await Promise.all([
+      db.getAllAsync<HistoryWithItemRow>(
+        `SELECT h.*, i.name as item_name, i.unit as item_unit, i.image_uri as item_image_uri
+         FROM ${TABLES.STOCK_HISTORY} h
+         JOIN ${TABLES.STOCK_ITEMS} i ON h.stock_item_id = i.id
+         ORDER BY h.created_at DESC
+         LIMIT ? OFFSET ?`,
+        [pageSize, offset]
+      ),
+      db.getFirstAsync<{ count: number }>(
+        `SELECT COUNT(*) as count FROM ${TABLES.STOCK_HISTORY}`
+      ),
+    ]);
+
+    const total = countResult?.count ?? 0;
+    const data = rows.map(rowToHistoryWithItem);
+    const hasMore = offset + data.length < total;
+
+    return { data, hasMore, total };
   },
 
   /**
@@ -107,7 +141,7 @@ export const historyRepository = {
   ): Promise<StockHistoryWithItem[]> {
     const db = getDatabase();
     const rows = await db.getAllAsync<HistoryWithItemRow>(
-      `SELECT h.*, i.name as item_name, i.unit as item_unit
+      `SELECT h.*, i.name as item_name, i.unit as item_unit, i.image_uri as item_image_uri
        FROM ${TABLES.STOCK_HISTORY} h
        JOIN ${TABLES.STOCK_ITEMS} i ON h.stock_item_id = i.id
        WHERE h.created_at BETWEEN ? AND ?

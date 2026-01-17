@@ -1,9 +1,9 @@
 /**
- * Stock history item component.
+ * Stock history item component with circular image thumbnail.
  */
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { SPACING, RADIUS, TYPOGRAPHY } from '../../constants/theme';
@@ -24,57 +24,82 @@ export const StockHistoryItem: React.FC<StockHistoryItemProps> = ({
   unitLabel = '',
   showItemName = false,
 }) => {
-  const theme = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme();
 
   const isIn = history.type === 'in';
+  const historyWithItem = history as StockHistoryWithItem;
   const displayName = showItemName
-    ? (history as StockHistoryWithItem).itemName ?? itemName
+    ? historyWithItem.itemName ?? itemName
     : undefined;
   const displayUnit = showItemName
-    ? (history as StockHistoryWithItem).itemUnit ?? unitLabel
+    ? historyWithItem.itemUnit ?? unitLabel
     : unitLabel;
+  const imageUri = showItemName ? historyWithItem.itemImageUri : null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      <View
-        style={[
-          styles.iconContainer,
-          { backgroundColor: isIn ? colors.successLight : colors.errorLight },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name={isIn ? 'arrow-down' : 'arrow-up'}
-          size={18}
-          color={isIn ? colors.success : colors.error}
-        />
+      {/* Left: Image or Icon */}
+      <View style={styles.imageContainer}>
+        {imageUri ? (
+          <Image source={{ uri: imageUri }} style={styles.image} />
+        ) : (
+          <View style={[styles.iconPlaceholder, { backgroundColor: colors.backgroundSecondary }]}>
+            <MaterialCommunityIcons
+              name="package-variant"
+              size={24}
+              color={colors.iconSecondary}
+            />
+          </View>
+        )}
+        {/* Status indicator overlay */}
+        <View
+          style={[
+            styles.statusIndicator,
+            { backgroundColor: isIn ? colors.success : colors.error },
+          ]}
+        >
+          <MaterialCommunityIcons
+            name={isIn ? 'arrow-down' : 'arrow-up'}
+            size={10}
+            color="#FFFFFF"
+          />
+        </View>
       </View>
 
+      {/* Content */}
       <View style={styles.content}>
+        {/* Top Row: Name and Time */}
         <View style={styles.topRow}>
-          <Text style={[styles.type, { color: isIn ? colors.success : colors.error }]}>
-            {isIn ? STRINGS.stock.stockIn : STRINGS.stock.stockOut}
-          </Text>
+          {displayName && (
+            <Text style={[styles.itemName, { color: colors.text }]} numberOfLines={1}>
+              {displayName}
+            </Text>
+          )}
           <Text style={[styles.time, { color: colors.textTertiary }]}>
             {formatRelativeTime(history.createdAt)}
           </Text>
         </View>
 
-        {displayName && (
-          <Text style={[styles.itemName, { color: colors.text }]} numberOfLines={1}>
-            {displayName}
-          </Text>
-        )}
-
+        {/* Bottom Row: Quantity and Notes */}
         <View style={styles.bottomRow}>
-          <Text
-            style={[
-              styles.quantity,
-              { color: isIn ? colors.success : colors.error },
-            ]}
-          >
-            {isIn ? '+' : '-'}{history.quantity} {displayUnit}
-          </Text>
+          <View style={styles.quantityContainer}>
+            <Text
+              style={[
+                styles.quantity,
+                { color: isIn ? colors.success : colors.error },
+              ]}
+            >
+              {isIn ? '+' : '-'}{history.quantity} {displayUnit}
+            </Text>
+            <Text
+              style={[
+                styles.typeLabel,
+                { color: isIn ? colors.success : colors.error },
+              ]}
+            >
+              {isIn ? STRINGS.stock.stockIn : STRINGS.stock.stockOut}
+            </Text>
+          </View>
           {history.notes && (
             <Text
               style={[styles.notes, { color: colors.textSecondary }]}
@@ -92,21 +117,41 @@ export const StockHistoryItem: React.FC<StockHistoryItemProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     padding: SPACING.md,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.lg,
     marginBottom: SPACING.sm,
   },
-  iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  imageContainer: {
+    position: 'relative',
+    marginRight: SPACING.md,
+  },
+  image: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  iconPlaceholder: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  statusIndicator: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
   content: {
     flex: 1,
-    marginLeft: SPACING.md,
   },
   topRow: {
     flexDirection: 'row',
@@ -114,31 +159,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  type: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
+  itemName: {
+    flex: 1,
+    fontSize: TYPOGRAPHY.fontSize.base,
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    marginRight: SPACING.sm,
   },
   time: {
     fontSize: TYPOGRAPHY.fontSize.xs,
     fontFamily: TYPOGRAPHY.fontFamily.regular,
   },
-  itemName: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: TYPOGRAPHY.fontFamily.medium,
-    marginBottom: 4,
-  },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  quantityContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
   },
   quantity: {
-    fontSize: TYPOGRAPHY.fontSize.base,
+    fontSize: TYPOGRAPHY.fontSize.lg,
     fontFamily: TYPOGRAPHY.fontFamily.bold,
+  },
+  typeLabel: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    textTransform: 'uppercase',
   },
   notes: {
     flex: 1,
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    marginLeft: SPACING.md,
+    textAlign: 'right',
+    marginLeft: SPACING.sm,
   },
 });
