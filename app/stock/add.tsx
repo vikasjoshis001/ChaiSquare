@@ -30,6 +30,8 @@ export default function AddStockScreen() {
   const [unit, setUnit] = useState<UnitId | ''>('');
   const [quantity, setQuantity] = useState('');
   const [minStock, setMinStock] = useState('');
+  const [buyingPrice, setBuyingPrice] = useState('');
+  const [sellingPrice, setSellingPrice] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [customDate, setCustomDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -126,19 +128,24 @@ export default function AddStockScreen() {
     }
 
     try {
-      await createItem({
+      const itemData = {
         name: name.trim(),
         category: category as CategoryId,
         unit: unit as UnitId,
         currentQuantity: parseFloat(quantity) || 0,
         minStockLevel: parseFloat(minStock) || 0,
+        buyingPrice: parseFloat(buyingPrice) || 0,
+        sellingPrice: parseFloat(sellingPrice) || 0,
         imageUri: imageUri,
         customDate: customDate.getTime(),
-      });
-      
+      };
+      console.log('Creating item with data:', itemData);
+      await createItem(itemData);
+
       // Navigate to stock management screen after successfully adding
       router.replace('/(tabs)/stock');
     } catch (error) {
+      console.error('Error creating item:', error);
       Alert.alert(STRINGS.common.error, STRINGS.errors.databaseError);
     }
   };
@@ -213,29 +220,64 @@ export default function AddStockScreen() {
             error={errors.unit}
           />
 
-          <Input
-            label={STRINGS.stock.currentQuantity}
-            placeholder={STRINGS.stock.quantityPlaceholder}
-            value={quantity}
-            onChangeText={(text) => {
-              setQuantity(text);
-              if (errors.currentQuantity) setErrors({ ...errors, currentQuantity: '' });
-            }}
-            keyboardType="decimal-pad"
-            error={errors.currentQuantity}
-          />
+          {/* Quantity Fields */}
+          <View style={styles.quantitySection}>
+            <Text style={[styles.sectionTitle, { color: colors.primary }]}>Quantity</Text>
+            <View style={styles.rowFields}>
+              <Input
+                label={STRINGS.stock.currentQuantity}
+                placeholder={STRINGS.stock.quantityPlaceholder}
+                value={quantity}
+                onChangeText={(text) => {
+                  setQuantity(text);
+                  if (errors.currentQuantity) setErrors({ ...errors, currentQuantity: '' });
+                }}
+                keyboardType="decimal-pad"
+                error={errors.currentQuantity}
+                containerStyle={styles.rowInput}
+              />
+              <Input
+                label={STRINGS.stock.minStockLevel}
+                placeholder={STRINGS.stock.minStockPlaceholder}
+                value={minStock}
+                onChangeText={(text) => {
+                  setMinStock(text);
+                  if (errors.minStockLevel) setErrors({ ...errors, minStockLevel: '' });
+                }}
+                keyboardType="decimal-pad"
+                error={errors.minStockLevel}
+                containerStyle={styles.rowInput}
+              />
+            </View>
+          </View>
 
-          <Input
-            label={STRINGS.stock.minStockLevel}
-            placeholder={STRINGS.stock.minStockPlaceholder}
-            value={minStock}
-            onChangeText={(text) => {
-              setMinStock(text);
-              if (errors.minStockLevel) setErrors({ ...errors, minStockLevel: '' });
-            }}
-            keyboardType="decimal-pad"
-            error={errors.minStockLevel}
-          />
+          {/* Price Fields */}
+          <View style={styles.priceSection}>
+            <Text style={[styles.sectionTitle, { color: colors.primary }]}>Pricing (per unit)</Text>
+            <Text style={[styles.labelHint, { color: colors.textTertiary }]}>
+              Enter price for a single piece/unit
+            </Text>
+            <View style={styles.rowFields}>
+              <Input
+                label="Buying Price"
+                placeholder="0.00"
+                value={buyingPrice}
+                onChangeText={setBuyingPrice}
+                keyboardType="decimal-pad"
+                leftIcon="currency-inr"
+                containerStyle={styles.rowInput}
+              />
+              <Input
+                label="Selling Price"
+                placeholder="0.00"
+                value={sellingPrice}
+                onChangeText={setSellingPrice}
+                keyboardType="decimal-pad"
+                leftIcon="currency-inr"
+                containerStyle={styles.rowInput}
+              />
+            </View>
+          </View>
 
           {/* Date Picker */}
           <View style={styles.dateSection}>
@@ -337,6 +379,30 @@ const styles = StyleSheet.create({
   },
   imagePlaceholderText: {
     fontSize: TYPOGRAPHY.fontSize.xs,
+  },
+  quantitySection: {
+    marginTop: SPACING.sm,
+  },
+  priceSection: {
+    marginTop: SPACING.md,
+  },
+  sectionTitle: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontWeight: '600',
+    marginBottom: SPACING.sm,
+  },
+  labelHint: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    marginBottom: SPACING.sm,
+    marginTop: -SPACING.xs,
+  },
+  rowFields: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  rowInput: {
+    flex: 1,
+    marginBottom: 0,
   },
   dateSection: {
     marginTop: SPACING.md,

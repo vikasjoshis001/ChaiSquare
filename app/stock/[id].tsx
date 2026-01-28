@@ -29,9 +29,11 @@ export default function StockDetailScreen() {
   const {
     currentItem,
     currentItemHistory,
+    currentItemProfitLoss,
     isLoading,
     loadItemById,
     loadItemHistory,
+    loadItemProfitLoss,
     updateItem,
     deleteItem,
     increaseStock,
@@ -59,6 +61,7 @@ export default function StockDetailScreen() {
     if (id) {
       loadItemById(id);
       loadItemHistory(id);
+      loadItemProfitLoss(id);
     }
   }, [id]);
 
@@ -212,6 +215,14 @@ export default function StockDetailScreen() {
     });
   };
 
+  const formatCurrency = (amount: number): string => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+    }).format(amount);
+  };
+
   const handleQuantityConfirm = async () => {
     const qty = parseFloat(quantityValue);
     if (isNaN(qty) || qty <= 0) return;
@@ -222,6 +233,10 @@ export default function StockDetailScreen() {
       } else {
         await decreaseStock(id!, qty, quantityNotes || undefined);
       }
+      // Refresh item data and profit/loss
+      await loadItemById(id!);
+      await loadItemHistory(id!);
+      await loadItemProfitLoss(id!);
       setShowQuantityModal(false);
     } catch (error) {
       Alert.alert(STRINGS.common.error, STRINGS.errors.databaseError);
@@ -420,6 +435,26 @@ export default function StockDetailScreen() {
                 </Text>
               </View>
 
+              {/* Price Info */}
+              <View style={styles.priceInfoSection}>
+                <View style={styles.priceInfoRow}>
+                  <View style={[styles.priceInfoItem, { backgroundColor: colors.surface }]}>
+                    <MaterialCommunityIcons name="cart-arrow-down" size={20} color={colors.primary} />
+                    <View style={styles.priceInfoText}>
+                      <Text style={[styles.priceInfoLabel, { color: colors.textSecondary }]}>Buying Price</Text>
+                      <Text style={[styles.priceInfoValue, { color: colors.text }]}>{formatCurrency(currentItem.buyingPrice)}</Text>
+                    </View>
+                  </View>
+                  <View style={[styles.priceInfoItem, { backgroundColor: colors.surface }]}>
+                    <MaterialCommunityIcons name="cart-arrow-up" size={20} color={colors.success} />
+                    <View style={styles.priceInfoText}>
+                      <Text style={[styles.priceInfoLabel, { color: colors.textSecondary }]}>Selling Price</Text>
+                      <Text style={[styles.priceInfoValue, { color: colors.text }]}>{formatCurrency(currentItem.sellingPrice)}</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
               {/* Quick Actions */}
               <View style={styles.quickActions}>
                 <TouchableOpacity
@@ -445,6 +480,87 @@ export default function StockDetailScreen() {
                 </TouchableOpacity>
               </View>
             </Card>
+
+            {/* Profit/Loss Card */}
+            {currentItemProfitLoss && currentItemProfitLoss.totalQuantitySold > 0 && (
+              <Card style={styles.profitLossCard}>
+                <View style={styles.profitLossHeader}>
+                  <MaterialCommunityIcons
+                    name="chart-line"
+                    size={24}
+                    color={colors.primary}
+                  />
+                  <Text style={[styles.profitLossTitle, { color: colors.text }]}>
+                    Profit / Loss
+                  </Text>
+                </View>
+
+                <View style={styles.profitLossStats}>
+                  <View style={styles.profitLossStat}>
+                    <View style={styles.profitLossStatHeader}>
+                      <MaterialCommunityIcons name="arrow-down-circle" size={18} color={colors.error} />
+                      <Text style={[styles.profitLossStatLabel, { color: colors.textSecondary }]}>
+                        Total Cost
+                      </Text>
+                    </View>
+                    <Text style={[styles.profitLossStatValue, { color: colors.text }]}>
+                      {formatCurrency(currentItemProfitLoss.totalCost)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.profitLossStat}>
+                    <View style={styles.profitLossStatHeader}>
+                      <MaterialCommunityIcons name="arrow-up-circle" size={18} color={colors.success} />
+                      <Text style={[styles.profitLossStatLabel, { color: colors.textSecondary }]}>
+                        Total Revenue
+                      </Text>
+                    </View>
+                    <Text style={[styles.profitLossStatValue, { color: colors.text }]}>
+                      {formatCurrency(currentItemProfitLoss.totalRevenue)}
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.profitLossResult,
+                    {
+                      backgroundColor: currentItemProfitLoss.profit >= 0
+                        ? colors.successLight
+                        : colors.errorLight,
+                    },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={currentItemProfitLoss.profit >= 0 ? 'trending-up' : 'trending-down'}
+                    size={28}
+                    color={currentItemProfitLoss.profit >= 0 ? colors.success : colors.error}
+                  />
+                  <View style={styles.profitLossResultText}>
+                    <Text
+                      style={[
+                        styles.profitLossResultLabel,
+                        { color: currentItemProfitLoss.profit >= 0 ? colors.success : colors.error },
+                      ]}
+                    >
+                      {currentItemProfitLoss.profit >= 0 ? 'Profit' : 'Loss'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.profitLossResultValue,
+                        { color: currentItemProfitLoss.profit >= 0 ? colors.success : colors.error },
+                      ]}
+                    >
+                      {formatCurrency(Math.abs(currentItemProfitLoss.profit))}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.profitLossFooter, { color: colors.textTertiary }]}>
+                  Based on {currentItemProfitLoss.totalQuantitySold} {unitLabel} sold
+                </Text>
+              </Card>
+            )}
 
             {/* Recent History */}
             <View style={styles.historySection}>
@@ -669,6 +785,36 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     marginTop: SPACING.sm,
   },
+  priceInfoSection: {
+    marginBottom: SPACING.lg,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  priceInfoRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  priceInfoItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    gap: SPACING.sm,
+  },
+  priceInfoText: {
+    flex: 1,
+  },
+  priceInfoLabel: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+  },
+  priceInfoValue: {
+    fontSize: TYPOGRAPHY.fontSize.base,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    marginTop: 2,
+  },
   quickActions: {
     flexDirection: 'row',
     gap: SPACING.md,
@@ -685,6 +831,65 @@ const styles = StyleSheet.create({
   quickActionText: {
     fontSize: TYPOGRAPHY.fontSize.sm,
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+  },
+  profitLossCard: {
+    marginBottom: SPACING.lg,
+  },
+  profitLossHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.lg,
+  },
+  profitLossTitle: {
+    fontSize: TYPOGRAPHY.fontSize.lg,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+  },
+  profitLossStats: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  profitLossStat: {
+    flex: 1,
+  },
+  profitLossStatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    marginBottom: SPACING.xs,
+  },
+  profitLossStatLabel: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+  },
+  profitLossStatValue: {
+    fontSize: TYPOGRAPHY.fontSize.lg,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+  },
+  profitLossResult: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.base,
+    borderRadius: RADIUS.md,
+    gap: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  profitLossResultText: {
+    flex: 1,
+  },
+  profitLossResultLabel: {
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+  },
+  profitLossResultValue: {
+    fontSize: TYPOGRAPHY.fontSize['2xl'],
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+  },
+  profitLossFooter: {
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    textAlign: 'center',
   },
   historySection: {
     marginTop: SPACING.md,

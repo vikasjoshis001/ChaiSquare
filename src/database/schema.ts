@@ -3,7 +3,7 @@
  */
 
 export const DATABASE_NAME = 'chaisquare.db';
-export const DATABASE_VERSION = 4;
+export const DATABASE_VERSION = 5;
 
 // Table names
 export const TABLES = {
@@ -21,6 +21,8 @@ export const CREATE_STOCK_ITEMS_TABLE = `
     unit TEXT NOT NULL,
     current_quantity REAL NOT NULL DEFAULT 0,
     min_stock_level REAL NOT NULL DEFAULT 0,
+    buying_price REAL NOT NULL DEFAULT 0,
+    selling_price REAL NOT NULL DEFAULT 0,
     image_uri TEXT,
     custom_date INTEGER,
     is_pinned INTEGER NOT NULL DEFAULT 0,
@@ -46,6 +48,7 @@ export const CREATE_STOCK_HISTORY_TABLE = `
     stock_item_id TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('in', 'out')),
     quantity REAL NOT NULL,
+    price_per_unit REAL NOT NULL DEFAULT 0,
     notes TEXT,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (stock_item_id) REFERENCES ${TABLES.STOCK_ITEMS}(id) ON DELETE CASCADE
@@ -92,6 +95,13 @@ export const CREATE_CATEGORIES_TABLE = `
 // Migration statements for upgrading from v3 to v4
 export const MIGRATION_V3_TO_V4 = [
   CREATE_CATEGORIES_TABLE,
+];
+
+// Migration statements for upgrading from v4 to v5
+export const MIGRATION_V4_TO_V5 = [
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN buying_price REAL NOT NULL DEFAULT 0;`,
+  `ALTER TABLE ${TABLES.STOCK_ITEMS} ADD COLUMN selling_price REAL NOT NULL DEFAULT 0;`,
+  `ALTER TABLE ${TABLES.STOCK_HISTORY} ADD COLUMN price_per_unit REAL NOT NULL DEFAULT 0;`,
 ];
 
 // All schema creation statements (base schema only)

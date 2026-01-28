@@ -15,6 +15,14 @@ import { stockRepository } from '../database/repositories/stockRepository';
 import { historyRepository } from '../database/repositories/historyRepository';
 import { HistoryType } from '../types/history';
 
+interface ProfitLossSummary {
+  totalCost: number;
+  totalRevenue: number;
+  totalQuantityIn: number;
+  totalQuantitySold: number;
+  profit: number;
+}
+
 interface StockState {
   // Data
   items: StockItem[];
@@ -24,6 +32,7 @@ interface StockState {
   allHistory: StockHistoryWithItem[];
   currentItem: StockItem | null;
   currentItemHistory: StockHistory[];
+  currentItemProfitLoss: ProfitLossSummary | null;
 
   // Filters
   filters: StockFilters;
@@ -61,6 +70,7 @@ interface StockState {
   // Stock operations
   loadItemById: (id: string) => Promise<void>;
   loadItemHistory: (id: string) => Promise<void>;
+  loadItemProfitLoss: (id: string) => Promise<void>;
   increaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
   decreaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
 
@@ -91,6 +101,7 @@ export const useStockStore = create<StockState>((set, get) => ({
   allHistory: [],
   currentItem: null,
   currentItemHistory: [],
+  currentItemProfitLoss: null,
   filters: DEFAULT_STOCK_FILTERS,
   isLoading: false,
   isRefreshing: false,
@@ -252,7 +263,8 @@ export const useStockStore = create<StockState>((set, get) => ({
           item.id,
           'in',
           data.currentQuantity,
-          'Initial stock'
+          'Initial stock',
+          data.buyingPrice
         );
       }
 
@@ -327,6 +339,22 @@ export const useStockStore = create<StockState>((set, get) => ({
     }
   },
 
+  // Load item profit/loss summary
+  loadItemProfitLoss: async (id: string) => {
+    try {
+      const summary = await historyRepository.getProfitLossSummary(id);
+      const profit = summary.totalRevenue - summary.totalCost;
+      set({
+        currentItemProfitLoss: {
+          ...summary,
+          profit,
+        },
+      });
+    } catch (error) {
+      console.error('Failed to load profit/loss summary:', error);
+    }
+  },
+
   // Increase stock
   increaseStock: async (id: string, quantity: number, notes?: string) => {
     try {
@@ -335,7 +363,8 @@ export const useStockStore = create<StockState>((set, get) => ({
 
       const newQuantity = item.currentQuantity + quantity;
       await stockRepository.updateQuantity(id, newQuantity);
-      await historyRepository.create(id, 'in', quantity, notes);
+      // Use buying price when adding stock
+      await historyRepository.create(id, 'in', quantity, notes, item.buyingPrice);
 
       // Refresh dashboard silently (no loading indicator)
       await get().loadDashboardData(true);
@@ -355,7 +384,8 @@ export const useStockStore = create<StockState>((set, get) => ({
 
       const newQuantity = Math.max(0, item.currentQuantity - quantity);
       await stockRepository.updateQuantity(id, newQuantity);
-      await historyRepository.create(id, 'out', quantity, notes);
+      // Use selling price when selling/decreasing stock
+      await historyRepository.create(id, 'out', quantity, notes, item.sellingPrice);
 
       // Refresh dashboard silently (no loading indicator)
       await get().loadDashboardData(true);

@@ -9,6 +9,7 @@ export interface StockHistory {
   stockItemId: string;
   type: HistoryType;
   quantity: number;
+  pricePerUnit: number;
   notes: string | null;
   createdAt: number;
 }

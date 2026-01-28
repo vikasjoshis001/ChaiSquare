@@ -3,7 +3,7 @@
  */
 
 import * as SQLite from 'expo-sqlite';
-import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES, MIGRATION_V2_TO_V3, CREATE_V3_INDEXES, MIGRATION_V3_TO_V4 } from './schema';
+import { DATABASE_NAME, DATABASE_VERSION, SCHEMA_STATEMENTS, MIGRATION_V1_TO_V2, CREATE_V2_INDEXES, MIGRATION_V2_TO_V3, CREATE_V3_INDEXES, MIGRATION_V3_TO_V4, MIGRATION_V4_TO_V5 } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;
 
@@ -93,6 +93,23 @@ const runMigrations = async (database: SQLite.SQLiteDatabase): Promise<void> => 
         console.log('Migration applied:', migration);
       } catch (error) {
         console.log('Migration statement skipped (might already exist):', migration);
+      }
+    }
+  }
+
+  // Run v5 migration (buying_price, selling_price, price_per_unit)
+  const hasBuyingPrice = await columnExists(database, 'stock_items', 'buying_price');
+  console.log('Column buying_price exists:', hasBuyingPrice);
+  const needsV5Migration = currentVersion < 5 || !hasBuyingPrice;
+  console.log('Needs V5 migration:', needsV5Migration, 'currentVersion:', currentVersion);
+  if (needsV5Migration) {
+    console.log('Running migration v4 to v5...');
+    for (const migration of MIGRATION_V4_TO_V5) {
+      try {
+        await database.execAsync(migration);
+        console.log('Migration applied:', migration);
+      } catch (error) {
+        console.log('Migration statement skipped (might already exist):', migration, error);
       }
     }
   }

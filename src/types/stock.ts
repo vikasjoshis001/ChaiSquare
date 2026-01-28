@@ -12,6 +12,8 @@ export interface StockItem {
   unit: UnitId;
   currentQuantity: number;
   minStockLevel: number;
+  buyingPrice: number;
+  sellingPrice: number;
   imageUri: string | null;
   customDate: number | null;
   isPinned: boolean;
@@ -28,6 +30,8 @@ export interface StockItemFormData {
   unit: UnitId;
   currentQuantity: number;
   minStockLevel: number;
+  buyingPrice: number;
+  sellingPrice: number;
   imageUri?: string | null;
   customDate?: number | null;
 }

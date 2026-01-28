@@ -15,6 +15,8 @@ interface StockItemRow {
   unit: string;
   current_quantity: number;
   min_stock_level: number;
+  buying_price: number;
+  selling_price: number;
   image_uri: string | null;
   custom_date: number | null;
   is_pinned: number;
@@ -32,6 +34,8 @@ const rowToStockItem = (row: StockItemRow): StockItem => ({
   unit: row.unit as StockItem['unit'],
   currentQuantity: row.current_quantity,
   minStockLevel: row.min_stock_level,
+  buyingPrice: row.buying_price,
+  sellingPrice: row.selling_price,
   imageUri: row.image_uri,
   customDate: row.custom_date,
   isPinned: row.is_pinned === 1,
@@ -52,27 +56,38 @@ export const stockRepository = {
     const id = generateUUID();
     const customDate = data.customDate ?? now;
 
-    await db.runAsync(
-      `INSERT INTO ${TABLES.STOCK_ITEMS}
-       (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, is_on_home, home_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        data.name,
-        data.category,
-        data.unit,
-        data.currentQuantity,
-        data.minStockLevel,
-        data.imageUri ?? null,
-        customDate,
-        0,
-        0,
-        0,
-        0,
-        now,
-        now,
-      ]
-    );
+    console.log('stockRepository.create - data:', data);
+    console.log('stockRepository.create - buyingPrice:', data.buyingPrice, 'sellingPrice:', data.sellingPrice);
+
+    try {
+      await db.runAsync(
+        `INSERT INTO ${TABLES.STOCK_ITEMS}
+         (id, name, category, unit, current_quantity, min_stock_level, buying_price, selling_price, image_uri, custom_date, is_pinned, pinned_order, is_on_home, home_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          data.name,
+          data.category,
+          data.unit,
+          data.currentQuantity,
+          data.minStockLevel,
+          data.buyingPrice,
+          data.sellingPrice,
+          data.imageUri ?? null,
+          customDate,
+          0,
+          0,
+          0,
+          0,
+          now,
+          now,
+        ]
+      );
+      console.log('stockRepository.create - insert successful');
+    } catch (error) {
+      console.error('stockRepository.create - insert error:', error);
+      throw error;
+    }
 
     return {
       id,
@@ -81,6 +96,8 @@ export const stockRepository = {
       unit: data.unit,
       currentQuantity: data.currentQuantity,
       minStockLevel: data.minStockLevel,
+      buyingPrice: data.buyingPrice,
+      sellingPrice: data.sellingPrice,
       imageUri: data.imageUri ?? null,
       customDate: customDate,
       isPinned: false,
@@ -192,6 +209,14 @@ export const stockRepository = {
       updates.push('min_stock_level = ?');
       params.push(data.minStockLevel);
     }
+    if (data.buyingPrice !== undefined) {
+      updates.push('buying_price = ?');
+      params.push(data.buyingPrice);
+    }
+    if (data.sellingPrice !== undefined) {
+      updates.push('selling_price = ?');
+      params.push(data.sellingPrice);
+    }
     if (data.imageUri !== undefined) {
       updates.push('image_uri = ?');
       params.push(data.imageUri);
@@ -298,8 +323,8 @@ export const stockRepository = {
     for (const item of items) {
       await db.runAsync(
         `INSERT OR REPLACE INTO ${TABLES.STOCK_ITEMS}
-         (id, name, category, unit, current_quantity, min_stock_level, image_uri, custom_date, is_pinned, pinned_order, is_on_home, home_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, name, category, unit, current_quantity, min_stock_level, buying_price, selling_price, image_uri, custom_date, is_pinned, pinned_order, is_on_home, home_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           item.id,
           item.name,
@@ -307,6 +332,8 @@ export const stockRepository = {
           item.unit,
           item.currentQuantity,
           item.minStockLevel,
+          item.buyingPrice,
+          item.sellingPrice,
           item.imageUri,
           item.customDate,
           item.isPinned ? 1 : 0,

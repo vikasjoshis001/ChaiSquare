@@ -12,6 +12,7 @@ interface HistoryRow {
   stock_item_id: string;
   type: string;
   quantity: number;
+  price_per_unit: number;
   notes: string | null;
   created_at: number;
 }
@@ -27,6 +28,7 @@ const rowToHistory = (row: HistoryRow): StockHistory => ({
   stockItemId: row.stock_item_id,
   type: row.type as HistoryType,
   quantity: row.quantity,
+  pricePerUnit: row.price_per_unit,
   notes: row.notes,
   createdAt: row.created_at,
 });
@@ -46,7 +48,8 @@ export const historyRepository = {
     stockItemId: string,
     type: HistoryType,
     quantity: number,
-    notes?: string
+    notes?: string,
+    pricePerUnit: number = 0
   ): Promise<StockHistory> {
     const db = getDatabase();
     const now = Date.now();
@@ -54,9 +57,9 @@ export const historyRepository = {
 
     await db.runAsync(
       `INSERT INTO ${TABLES.STOCK_HISTORY}
-       (id, stock_item_id, type, quantity, notes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [id, stockItemId, type, quantity, notes ?? null, now]
+       (id, stock_item_id, type, quantity, price_per_unit, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, stockItemId, type, quantity, pricePerUnit, notes ?? null, now]
     );
 
     return {
@@ -64,6 +67,7 @@ export const historyRepository = {
       stockItemId,
       type,
       quantity,
+      pricePerUnit,
       notes: notes ?? null,
       createdAt: now,
     };
@@ -207,13 +211,14 @@ export const historyRepository = {
     for (const entry of entries) {
       await db.runAsync(
         `INSERT OR REPLACE INTO ${TABLES.STOCK_HISTORY}
-         (id, stock_item_id, type, quantity, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         (id, stock_item_id, type, quantity, price_per_unit, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
           entry.id,
           entry.stockItemId,
           entry.type,
           entry.quantity,
+          entry.pricePerUnit,
           entry.notes,
           entry.createdAt,
         ]
@@ -227,5 +232,41 @@ export const historyRepository = {
   async clearAll(): Promise<void> {
     const db = getDatabase();
     await db.runAsync(`DELETE FROM ${TABLES.STOCK_HISTORY}`);
+  },
+
+  /**
+   * Get profit/loss summary for a stock item.
+   * Returns total cost (from 'in' entries) and total revenue (from 'out' entries).
+   */
+  async getProfitLossSummary(stockItemId: string): Promise<{
+    totalCost: number;
+    totalRevenue: number;
+    totalQuantityIn: number;
+    totalQuantitySold: number;
+  }> {
+    const db = getDatabase();
+
+    const result = await db.getFirstAsync<{
+      total_cost: number | null;
+      total_revenue: number | null;
+      total_qty_in: number | null;
+      total_qty_sold: number | null;
+    }>(
+      `SELECT
+        SUM(CASE WHEN type = 'in' THEN quantity * price_per_unit ELSE 0 END) as total_cost,
+        SUM(CASE WHEN type = 'out' THEN quantity * price_per_unit ELSE 0 END) as total_revenue,
+        SUM(CASE WHEN type = 'in' THEN quantity ELSE 0 END) as total_qty_in,
+        SUM(CASE WHEN type = 'out' THEN quantity ELSE 0 END) as total_qty_sold
+       FROM ${TABLES.STOCK_HISTORY}
+       WHERE stock_item_id = ?`,
+      [stockItemId]
+    );
+
+    return {
+      totalCost: result?.total_cost ?? 0,
+      totalRevenue: result?.total_revenue ?? 0,
+      totalQuantityIn: result?.total_qty_in ?? 0,
+      totalQuantitySold: result?.total_qty_sold ?? 0,
+    };
   },
 };
