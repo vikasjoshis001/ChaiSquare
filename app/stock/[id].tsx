@@ -47,12 +47,15 @@ export default function StockDetailScreen() {
   const [category, setCategory] = useState<CategoryId | ''>('');
   const [unit, setUnit] = useState<UnitId | ''>('');
   const [minStock, setMinStock] = useState('');
+  const [buyingPrice, setBuyingPrice] = useState('');
+  const [sellingPrice, setSellingPrice] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showQuantityModal, setShowQuantityModal] = useState(false);
   const [quantityAction, setQuantityAction] = useState<'in' | 'out'>('in');
   const [quantityValue, setQuantityValue] = useState('');
+  const [quantityPrice, setQuantityPrice] = useState('');
   const [quantityNotes, setQuantityNotes] = useState('');
   const [quantityDate, setQuantityDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -71,6 +74,8 @@ export default function StockDetailScreen() {
       setCategory(currentItem.category);
       setUnit(currentItem.unit);
       setMinStock(currentItem.minStockLevel.toString());
+      setBuyingPrice(currentItem.buyingPrice.toString());
+      setSellingPrice(currentItem.sellingPrice.toString());
       setImageUri(currentItem.imageUri);
     }
   }, [currentItem]);
@@ -195,6 +200,8 @@ export default function StockDetailScreen() {
   const handleQuantityAction = (action: 'in' | 'out') => {
     setQuantityAction(action);
     setQuantityValue('');
+    // Set default price based on action (buying price for 'in', selling price for 'out')
+    setQuantityPrice(action === 'in' ? currentItem.buyingPrice.toString() : currentItem.sellingPrice.toString());
     setQuantityNotes('');
     setQuantityDate(new Date());
     setShowQuantityModal(true);
@@ -227,11 +234,13 @@ export default function StockDetailScreen() {
     const qty = parseFloat(quantityValue);
     if (isNaN(qty) || qty <= 0) return;
 
+    const price = parseFloat(quantityPrice) || 0;
+
     try {
       if (quantityAction === 'in') {
-        await increaseStock(id!, qty, quantityNotes || undefined);
+        await increaseStock(id!, qty, quantityNotes || undefined, price);
       } else {
-        await decreaseStock(id!, qty, quantityNotes || undefined);
+        await decreaseStock(id!, qty, quantityNotes || undefined, price);
       }
       // Refresh item data and profit/loss
       await loadItemById(id!);
@@ -645,6 +654,14 @@ export default function StockDetailScreen() {
           onChangeText={setQuantityValue}
           keyboardType="decimal-pad"
           autoFocus
+        />
+        <Input
+          label={quantityAction === 'in' ? 'Buying Price (per unit)' : 'Selling Price (per unit)'}
+          placeholder="0.00"
+          value={quantityPrice}
+          onChangeText={setQuantityPrice}
+          keyboardType="decimal-pad"
+          leftIcon="currency-inr"
         />
         <Input
           label={STRINGS.stock.notes}

@@ -71,8 +71,8 @@ interface StockState {
   loadItemById: (id: string) => Promise<void>;
   loadItemHistory: (id: string) => Promise<void>;
   loadItemProfitLoss: (id: string) => Promise<void>;
-  increaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
-  decreaseStock: (id: string, quantity: number, notes?: string) => Promise<void>;
+  increaseStock: (id: string, quantity: number, notes?: string, pricePerUnit?: number) => Promise<void>;
+  decreaseStock: (id: string, quantity: number, notes?: string, pricePerUnit?: number) => Promise<void>;
 
   // Pin operations
   pinItem: (id: string) => Promise<boolean>;
@@ -356,15 +356,16 @@ export const useStockStore = create<StockState>((set, get) => ({
   },
 
   // Increase stock
-  increaseStock: async (id: string, quantity: number, notes?: string) => {
+  increaseStock: async (id: string, quantity: number, notes?: string, pricePerUnit?: number) => {
     try {
       const item = await stockRepository.getById(id);
       if (!item) throw new Error('Item not found');
 
       const newQuantity = item.currentQuantity + quantity;
       await stockRepository.updateQuantity(id, newQuantity);
-      // Use buying price when adding stock
-      await historyRepository.create(id, 'in', quantity, notes, item.buyingPrice);
+      // Use provided price or default to item's buying price
+      const price = pricePerUnit ?? item.buyingPrice;
+      await historyRepository.create(id, 'in', quantity, notes, price);
 
       // Refresh dashboard silently (no loading indicator)
       await get().loadDashboardData(true);
@@ -377,15 +378,16 @@ export const useStockStore = create<StockState>((set, get) => ({
   },
 
   // Decrease stock
-  decreaseStock: async (id: string, quantity: number, notes?: string) => {
+  decreaseStock: async (id: string, quantity: number, notes?: string, pricePerUnit?: number) => {
     try {
       const item = await stockRepository.getById(id);
       if (!item) throw new Error('Item not found');
 
       const newQuantity = Math.max(0, item.currentQuantity - quantity);
       await stockRepository.updateQuantity(id, newQuantity);
-      // Use selling price when selling/decreasing stock
-      await historyRepository.create(id, 'out', quantity, notes, item.sellingPrice);
+      // Use provided price or default to item's selling price
+      const price = pricePerUnit ?? item.sellingPrice;
+      await historyRepository.create(id, 'out', quantity, notes, price);
 
       // Refresh dashboard silently (no loading indicator)
       await get().loadDashboardData(true);
