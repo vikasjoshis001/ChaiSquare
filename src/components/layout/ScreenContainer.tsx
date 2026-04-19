@@ -10,7 +10,6 @@ import {
   ViewStyle,
   RefreshControl,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
@@ -25,6 +24,7 @@ interface ScreenContainerProps {
   style?: ViewStyle;
   contentStyle?: ViewStyle;
   keyboardAvoiding?: boolean;
+  keyboardVerticalOffset?: number;
 }
 
 export const ScreenContainer: React.FC<ScreenContainerProps> = ({
@@ -36,6 +36,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   style,
   contentStyle,
   keyboardAvoiding = false,
+  keyboardVerticalOffset = 0,
 }) => {
   const theme = useTheme();
   const { colors } = theme;
@@ -97,7 +98,8 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
     return (
       <KeyboardAvoidingView
         style={[containerStyle, style]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
+        keyboardVerticalOffset={keyboardVerticalOffset}
       >
         {content}
       </KeyboardAvoidingView>

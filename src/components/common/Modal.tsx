@@ -97,85 +97,91 @@ export const Modal: React.FC<ModalProps> = ({
       transparent
       animationType="none"
       onRequestClose={onClose}
+      statusBarTranslucent
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <Animated.View style={[styles.overlay, { 
-          backgroundColor: colors.overlay,
-          opacity: fadeAnim 
-        }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        {/* Backdrop */}
+        <TouchableWithoutFeedback onPress={onClose}>
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFillObject,
+              { backgroundColor: colors.overlay, opacity: fadeAnim },
+            ]}
+          />
+        </TouchableWithoutFeedback>
+
+        {/* Modal content centred over backdrop */}
+        <View style={styles.centeredContent} pointerEvents="box-none">
           <TouchableWithoutFeedback>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={styles.keyboardView}
+            <Animated.View
+              style={[
+                styles.content,
+                {
+                  backgroundColor: colors.surface,
+                  width: getWidth(),
+                  maxHeight: (size === 'full' || size === 'lg') ? '90%' : '80%',
+                  borderRadius: size === 'full' ? 0 : RADIUS.xl,
+                  opacity: fadeAnim,
+                  transform: [{ scale: scaleAnim }],
+                },
+              ]}
             >
-              <Animated.View
-                style={[
-                  styles.content,
-                  {
-                    backgroundColor: colors.surface,
-                    width: getWidth(),
-                    maxHeight: (size === 'full' || size === 'lg') ? '100%' : '80%',
-                    borderRadius: size === 'full' ? 0 : RADIUS.xl,
-                    opacity: fadeAnim,
-                    transform: [{ scale: scaleAnim }],
-                  },
-                ]}
-              >
-                {(title || showCloseButton) && (
-                  <View style={styles.header}>
-                    {title && (
-                      <Text
-                        style={[styles.title, { color: colors.text }]}
-                        numberOfLines={1}
-                      >
-                        {title}
-                      </Text>
-                    )}
-                    {showCloseButton && (
-                      <TouchableOpacity
-                        style={styles.closeButton}
-                        onPress={onClose}
-                      >
-                        <MaterialCommunityIcons
-                          name="close"
-                          size={24}
-                          color={colors.icon}
-                        />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )}
-{scrollable ? (
-                   <ScrollView
-                     style={styles.body}
-                     contentContainerStyle={styles.scrollContent}
-                     showsVerticalScrollIndicator={false}
-                     keyboardShouldPersistTaps="handled"
-                   >
-                     {children}
-                   </ScrollView>
-                 ) : (
-                   <View style={styles.body}>
-                     {children}
-                   </View>
-)}
-               </Animated.View>
-             </KeyboardAvoidingView>
-           </TouchableWithoutFeedback>
-         </Animated.View>
-       </TouchableWithoutFeedback>
-     </RNModal>
-   );
+              {(title || showCloseButton) && (
+                <View style={styles.header}>
+                  {title && (
+                    <Text
+                      style={[styles.title, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
+                      {title}
+                    </Text>
+                  )}
+                  {showCloseButton && (
+                    <TouchableOpacity
+                      style={styles.closeButton}
+                      onPress={onClose}
+                    >
+                      <MaterialCommunityIcons
+                        name="close"
+                        size={24}
+                        color={colors.icon}
+                      />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+              {scrollable ? (
+                <ScrollView
+                  style={styles.body}
+                  contentContainerStyle={styles.scrollContent}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {children}
+                </ScrollView>
+              ) : (
+                <View style={styles.body}>
+                  {children}
+                </View>
+              )}
+            </Animated.View>
+          </TouchableWithoutFeedback>
+        </View>
+      </KeyboardAvoidingView>
+    </RNModal>
+  );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  keyboardView: {
+    flex: 1,
+  },
+  centeredContent: {
     flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-  },
-  keyboardView: {
-    width: '100%',
     alignItems: 'center',
   },
   content: {
