@@ -197,8 +197,8 @@ export default function HistoryScreen() {
     </Card>
   );
 
-  // Show tea loader on first load or background refresh
-  if (isLoading || (isBackgroundRefreshing && groupedHistory.length === 0)) {
+  // Show tea loader on first load — tied to isFirstLoad so minDisplayTime is respected
+  if (isFirstLoad) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <TeaLoader message="Loading history..." />
